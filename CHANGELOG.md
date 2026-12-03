@@ -3,9 +3,10 @@
 All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 [semver](https://semver.org).
 
-## Unreleased
+## 0.4.1 (2026-12-03)
 
 - The heartbeat interval from HELLO is clamped to between 1 second and 5 minutes, so a server that says `1` cannot make the client beat in a tight loop and one that says a day cannot leave a dead connection undetected.
+- `gorilla/websocket` is pinned to upstream commit `d67f418`, which derives the client mask key from `crypto/rand` (GO-2026-6278). No tagged release carries the fix yet. `golang.org/x/net` is bumped to latest.
 
 ## 0.4.0 (2026-11-20)
 
