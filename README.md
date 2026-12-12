@@ -19,7 +19,7 @@ commands, interactions, message components, modals and the add link.
 **Docs:** [developer guide](https://mnema.xyz/developers/) ·
 [Go SDK reference](https://mnema.xyz/developers/go-sdk/) ·
 [bot platform reference](https://github.com/mnema-xyz/talk/blob/main/doc/bots.md) ·
-[Mnemo, a complete bot built on it](https://github.com/mnema-xyz/talk-mnemo-bot)
+[Mnemo, an AI helper bot built on it](https://github.com/mnema-xyz/talk-mnemo-bot)
 
 ## Install
 
