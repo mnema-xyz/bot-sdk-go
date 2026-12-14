@@ -8,7 +8,7 @@ The official Go SDK for [Mnema Talk](https://mnema.xyz) bots: the REST API with
 its rate limits, the gateway with heartbeats, resume and reconnects, slash
 commands, interactions, message components, modals and the add link.
 
-- Go 1.26 or newer, its only external dependency is
+- Go 1.26.12 or newer, its only external dependency is
   [gorilla/websocket](https://github.com/gorilla/websocket).
 - Strongly typed wire models, JSON representations, builders
   for components and modals.
@@ -27,7 +27,7 @@ commands, interactions, message components, modals and the add link.
 go get github.com/mnema-xyz/bot-sdk-go@latest
 ```
 
-It needs Go 1.26 or newer. The package name is `mnema`.
+It needs Go 1.26.12 or newer. The package name is `mnema`.
 
 ### Moving from github.com/msch128/mnema-talk/sdk/go
 

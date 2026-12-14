@@ -3,6 +3,11 @@
 All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 [semver](https://semver.org).
 
+## 0.4.2 (2026-12-14)
+
+- The minimum Go version is now 1.26.12 (was 1.26.0): earlier releases carry GO-2026-7052 (excessive CPU in `net/http/httputil` `ReverseProxy` when forwarding many trailers), which `govulncheck` reaches through the HTTP/2 client paths of `REST.DownloadAttachment` and uploads. Go 1.27 users need 1.27.5 or newer. The `toolchain` line is dropped from `go.mod`.
+- `golang.org/x/net` is bumped to v0.64.0, which fixes the same vulnerability.
+
 ## 0.4.1 (2026-12-03)
 
 - The heartbeat interval from HELLO is clamped to between 1 second and 5 minutes, so a server that says `1` cannot make the client beat in a tight loop and one that says a day cannot leave a dead connection undetected.
