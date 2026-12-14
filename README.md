@@ -201,7 +201,8 @@ A message's `Attachments` carry `ID`, `URL` (`/api/bot/v1/media/{id}`),
 `Filename`, `ContentType` and `Size`, next to the same values under Mnema's
 internal names (`OriginalFilename`, `MimeType`, `SizeBytes`). A
 `LifetimeSeconds` message carries `ExpiresAt`.
-`DownloadAttachment` streams a file the bot can view:
+`DownloadAttachment` streams a file the bot can view. It needs Mnema Talk 3.3.0 or
+newer (bots can download attachments from that release on):
 
 ```go
 d, err := c.REST.DownloadAttachment(ctx, m.Attachments[0].ID, mnema.DownloadOptions{
