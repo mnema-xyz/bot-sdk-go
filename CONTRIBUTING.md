@@ -11,7 +11,7 @@ cd bot-sdk-go
 go test -race ./...
 ```
 
-Go 1.26 or newer. The unit tests need no network and no server. The contract
+Go 1.26.12 or newer. The unit tests need no network and no server. The contract
 tests against a real server are described in the README (Contract tests); CI runs
 them on every pull request.
 
