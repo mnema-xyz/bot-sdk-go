@@ -59,3 +59,32 @@ func TestPlainHTTPBaseURLIsRefusedOffLoopback(t *testing.T) {
 		}
 	}
 }
+
+func TestAForeignGatewayAddressKeepsTheSchemeRules(t *testing.T) {
+	cases := []struct {
+		answer   string
+		insecure bool
+		ok       bool
+	}{
+		{"ws://attacker.example.net:80/", false, false},
+		{"ws://attacker.example.net:80/", true, true},
+		{"http://attacker.example.net/gw", true, false},
+		{"wss:///gw", false, false},
+		{"ws://127.0.0.1:9/gw", false, true},
+		{"wss://gw.example.net/gw", false, true},
+	}
+	for _, tc := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, GatewayInfo{URL: tc.answer})
+		}))
+		t.Cleanup(srv.Close)
+		c, err := New(Options{BaseURL: srv.URL, Token: testToken, AllowForeignGateway: true, AllowInsecure: tc.insecure})
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, err := c.dialURL(context.Background())
+		if tc.ok != (err == nil) {
+			t.Fatalf("answer %q insecure=%v: dialURL = %q, %v", tc.answer, tc.insecure, u, err)
+		}
+	}
+}
