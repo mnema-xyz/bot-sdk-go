@@ -35,6 +35,13 @@ type Options struct {
 	MaxRetries int
 	// GatewayURL overrides the address GET /gateway answers (optional).
 	GatewayURL string
+	// AllowForeignGateway lets the client dial an address from GET /gateway
+	// that is not on the host and port of BaseURL. By default such an
+	// answer fails the connection, as the upgrade carries the bot token.
+	AllowForeignGateway bool
+	// AllowInsecure permits an http:// BaseURL for a host that is not
+	// loopback. The bot token and every message then travel in clear text.
+	AllowInsecure bool
 	// HandlerConcurrency bounds how many dispatches are handled at once
 	// (0 means 64).
 	HandlerConcurrency int

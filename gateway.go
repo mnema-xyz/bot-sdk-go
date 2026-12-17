@@ -3,6 +3,7 @@ package mnema
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
@@ -176,7 +177,25 @@ func (c *Client) dialURL(ctx context.Context) (string, error) {
 	if info.URL == "" {
 		return wsURL(c.REST.baseURL) + BasePath + "/gateway", nil
 	}
+	if !c.opts.AllowForeignGateway && !gatewayOnConfiguredServer(info.URL, c.REST.baseURL) {
+		return "", fmt.Errorf("mnema: GET /gateway answered an address outside the configured BaseURL; set Options.AllowForeignGateway to dial it")
+	}
 	return info.URL, nil
+}
+
+// gatewayOnConfiguredServer reports whether the gateway address is an
+// absolute ws or wss address of the host and port of base. The upgrade
+// carries the bot token, so it goes only where the token already goes.
+func gatewayOnConfiguredServer(gw, base string) bool {
+	t, err := url.Parse(gw)
+	if err != nil || t.Host == "" {
+		return false
+	}
+	b, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	return sameEndpoint(t, b)
 }
 
 func wsURL(base string) string {
