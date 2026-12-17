@@ -45,7 +45,9 @@ func TestSanitizeResumeURLUsesOnlyAResumeAddressOfTheDialledServer(t *testing.T)
 	cases := []struct{ resume, want string }{
 		{"", ""},
 		// The dialled server: its path and query, on the dialled scheme.
-		{"wss://talk.example.org:8080/api/bot/v1/gateway?r=1", "ws://talk.example.org:8080/api/bot/v1/gateway?r=1"},
+		{"ws://talk.example.org:8080/api/bot/v1/gateway?r=1", "ws://talk.example.org:8080/api/bot/v1/gateway?r=1"},
+		// A scheme that differs from the dialled one is never followed.
+		{"wss://talk.example.org:8080/api/bot/v1/gateway?r=1", base},
 		{"ws://TALK.example.org:8080/x?y=2#frag", "ws://talk.example.org:8080/x?y=2"},
 		{"/relative?q=1", "ws://talk.example.org:8080/relative?q=1"},
 		{"ws://talk.example.org:8080/gateway?next=..%2F", "ws://talk.example.org:8080/gateway?next=..%2F"},

@@ -11,6 +11,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -46,6 +47,9 @@ func NewREST(o Options) (*REST, error) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, fmt.Errorf("mnema: BaseURL must be an http or https URL, got %q", o.BaseURL)
 	}
+	if u.Scheme == "http" && !o.AllowInsecure && !isLoopbackHost(u.Hostname()) {
+		return nil, fmt.Errorf("mnema: BaseURL %q is not https; set Options.AllowInsecure to send the token in clear text", o.BaseURL)
+	}
 	if o.Token == "" {
 		return nil, errors.New("mnema: Token is required")
 	}
@@ -64,6 +68,15 @@ func NewREST(o Options) (*REST, error) {
 		retries = 0
 	}
 	return &REST{baseURL: base, token: o.Token, http: hc, limits: newLimiter(), maxRetries: retries, logger: loggerOr(o.Logger)}, nil
+}
+
+// isLoopbackHost reports whether host is localhost or a loopback address.
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
 }
 
 // refuseRedirect makes a client return a redirect answer instead of

@@ -3,6 +3,12 @@
 All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 [semver](https://semver.org).
 
+## Unreleased
+
+- The address `GET /gateway` answers is dialled only when it is an absolute `ws`/`wss` address of the host and port of `BaseURL`; otherwise the connection fails instead of sending the bot token elsewhere. `Options.AllowForeignGateway` opts out.
+- A plain `http://` `BaseURL` is refused for hosts that are not loopback unless `Options.AllowInsecure` is set.
+- `.gitignore` covers `.env` files and key material.
+
 ## 0.4.2 (2026-12-14)
 
 - The minimum Go version is now 1.26.12 (was 1.26.0): earlier releases carry GO-2026-7052 (excessive CPU in `net/http/httputil` `ReverseProxy` when forwarding many trailers), which `govulncheck` reaches through the HTTP/2 client paths of `REST.DownloadAttachment` and uploads. Go 1.27 users need 1.27.5 or newer. The `toolchain` line is dropped from `go.mod`.
