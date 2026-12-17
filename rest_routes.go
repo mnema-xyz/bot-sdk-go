@@ -140,7 +140,18 @@ type GatewayInfo struct {
 	MaxConnections    int    `json:"max_connections"`
 }
 
-func esc(s string) string { return url.PathEscape(s) }
+// esc escapes one path segment. url.PathEscape leaves "." and ".." as they
+// are, which a server or proxy resolves as dot segments, so they are
+// percent-encoded.
+func esc(s string) string {
+	switch s {
+	case ".":
+		return "%2E"
+	case "..":
+		return "%2E%2E"
+	}
+	return url.PathEscape(s)
+}
 
 // Me returns the bot account.
 func (r *REST) Me(ctx context.Context) (*Self, error) {

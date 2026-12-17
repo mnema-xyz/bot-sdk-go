@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
@@ -33,14 +35,17 @@ type Options struct {
 	// MaxRetries bounds how often a request answered with 429 is sent again
 	// (0 means 3, a negative value none).
 	MaxRetries int
-	// GatewayURL overrides the address GET /gateway answers (optional).
+	// GatewayURL overrides the address GET /gateway answers (optional). It
+	// must be a wss:// address (ws:// only for a loopback host, or with
+	// AllowInsecure), as the upgrade carries the bot token. It is not pinned
+	// to BaseURL: it is the integrator's explicit choice.
 	GatewayURL string
 	// AllowForeignGateway lets the client dial an address from GET /gateway
 	// that is not on the host and port of BaseURL. By default such an
 	// answer fails the connection, as the upgrade carries the bot token.
 	AllowForeignGateway bool
-	// AllowInsecure permits an http:// BaseURL for a host that is not
-	// loopback. The bot token and every message then travel in clear text.
+	// AllowInsecure permits an http:// BaseURL or a ws:// GatewayURL for a
+	// host that is not loopback. The bot token and every message then travel in clear text.
 	AllowInsecure bool
 	// HandlerConcurrency bounds how many dispatches are handled at once
 	// (0 means 64).
@@ -88,6 +93,9 @@ type handlers struct {
 func New(o Options) (*Client, error) {
 	rest, err := NewREST(o)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkGatewayURL(o.GatewayURL, o.AllowInsecure); err != nil {
 		return nil, err
 	}
 	if o.Presence != nil {
@@ -341,4 +349,21 @@ func typed[T any](c *Client, name string, raw json.RawMessage, list []func(conte
 			f(ctx, v)
 		}
 	}
+}
+
+// checkGatewayURL refuses an explicit GatewayURL that is not a ws or wss
+// address, or that is plain-text ws for a non-loopback host, unless
+// allowInsecure is set (the same rule as for BaseURL).
+func checkGatewayURL(raw string, allowInsecure bool) error {
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "ws" && u.Scheme != "wss") {
+		return fmt.Errorf("mnema: GatewayURL must be a ws or wss URL, got %q", raw)
+	}
+	if u.Scheme == "ws" && !allowInsecure && !isLoopbackHost(u.Hostname()) {
+		return fmt.Errorf("mnema: GatewayURL %q is not wss; set Options.AllowInsecure to send the token in clear text", raw)
+	}
+	return nil
 }
