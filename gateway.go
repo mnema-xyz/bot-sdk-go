@@ -235,13 +235,26 @@ func sanitizeResumeURL(resume, base string) string {
 	return safe.String()
 }
 
-// sameEndpoint reports whether t is relative, or a ws or wss address of b's
-// hostname and port (the scheme's default port when none is given).
+// wsScheme is the websocket scheme that matches a base URL scheme: wss for
+// https, ws for http. Anything else maps to "" and matches nothing.
+func wsScheme(s string) string {
+	switch s {
+	case "https", "wss":
+		return "wss"
+	case "http", "ws":
+		return "ws"
+	}
+	return ""
+}
+
+// sameEndpoint reports whether t is relative, or an address of b's hostname
+// and port (the scheme's default port when none is given) on the websocket
+// scheme matching b's: wss for https, ws for http, never a downgrade.
 func sameEndpoint(t, b *url.URL) bool {
 	if t.Scheme == "" && t.Host == "" {
 		return true
 	}
-	if t.Scheme != "ws" && t.Scheme != "wss" {
+	if t.Scheme != wsScheme(b.Scheme) {
 		return false
 	}
 	return strings.EqualFold(t.Hostname(), b.Hostname()) && portOf(t) == portOf(b)
