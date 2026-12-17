@@ -7,7 +7,6 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"net/url"
 	"time"
 )
 
@@ -54,7 +53,7 @@ func (e *MaxBytesError) Error() string {
 // ErrNotFound. Redirects are not followed, a 429 is waited out like any
 // request, and opts bound the size and the time.
 func (r *REST) DownloadAttachment(ctx context.Context, id string, opts DownloadOptions) (*DownloadedAttachment, error) {
-	path := "/media/" + url.PathEscape(id)
+	path := "/media/" + esc(id)
 	cancel := context.CancelFunc(func() {})
 	if opts.Timeout > 0 {
 		ctx, cancel = context.WithTimeout(ctx, opts.Timeout)
