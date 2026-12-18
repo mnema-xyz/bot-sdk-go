@@ -177,8 +177,15 @@ func (c *Client) dialURL(ctx context.Context) (string, error) {
 	if info.URL == "" {
 		return wsURL(c.REST.baseURL) + BasePath + "/gateway", nil
 	}
-	if !c.opts.AllowForeignGateway && !gatewayOnConfiguredServer(info.URL, c.REST.baseURL) {
-		return "", fmt.Errorf("mnema: GET /gateway answered an address outside the configured BaseURL; set Options.AllowForeignGateway to dial it")
+	if !gatewayOnConfiguredServer(info.URL, c.REST.baseURL) {
+		if !c.opts.AllowForeignGateway {
+			return "", fmt.Errorf("mnema: GET /gateway answered an address outside the configured BaseURL; set Options.AllowForeignGateway to dial it")
+		}
+		// The opt-in allows another host, not another security level: the
+		// address needs a host, ws or wss, and wss unless AllowInsecure.
+		if err := checkGatewayURL(info.URL, c.opts.AllowInsecure); err != nil {
+			return "", fmt.Errorf("mnema: GET /gateway answered an unusable foreign address: %w", err)
+		}
 	}
 	return info.URL, nil
 }
