@@ -58,7 +58,8 @@ type Client struct {
 	// REST is the REST client of the bot.
 	REST *REST
 
-	opts    Options
+	opts    Options       // Token is cleared; the secret lives in token
+	token   func() string // a func: fmt prints at most its address, never the bot token
 	logger  *slog.Logger
 	running atomic.Bool
 
@@ -106,8 +107,10 @@ func New(o Options) (*Client, error) {
 	if o.HandlerConcurrency <= 0 {
 		o.HandlerConcurrency = defaultHandlerConcurrency
 	}
+	tok := o.Token
+	o.Token = ""
 	return &Client{
-		REST: rest, opts: o, logger: loggerOr(o.Logger), presence: o.Presence,
+		REST: rest, opts: o, token: func() string { return tok }, logger: loggerOr(o.Logger), presence: o.Presence,
 		minBackoff: time.Second, maxBackoff: 60 * time.Second, rateLimitedBackoff: 30 * time.Second,
 		helloTimeout: 30 * time.Second, minHeartbeat: minHeartbeatInterval,
 	}, nil

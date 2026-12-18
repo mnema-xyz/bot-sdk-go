@@ -157,12 +157,12 @@ func (cn *conn) greet(ctx context.Context) error {
 	if s.id == "" {
 		return cn.identify(ctx)
 	}
-	return cn.send(ctx, opResume, map[string]any{"token": cn.c.opts.Token, "session_id": s.id, "seq": s.seq})
+	return cn.send(ctx, opResume, map[string]any{"token": cn.c.token(), "session_id": s.id, "seq": s.seq})
 }
 
 func (cn *conn) identify(ctx context.Context) error {
 	d := map[string]any{
-		"token":      cn.c.opts.Token,
+		"token":      cn.c.token(),
 		"intents":    int64(cn.c.opts.Intents),
 		"properties": map[string]string{"os": runtime.GOOS, "browser": "mnema-talk-sdk-go", "device": "mnema-talk-sdk-go"},
 	}

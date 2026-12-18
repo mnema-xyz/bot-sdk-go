@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -23,6 +24,12 @@ func TestBotTokenNeverPrinted(t *testing.T) {
 		things["optionsptr "+v] = fmt.Sprintf(v, &o)
 		things["rest "+v] = fmt.Sprintf(v, c.REST)
 		things["client "+v] = fmt.Sprintf(v, c)
+		things["restval "+v] = fmt.Sprintf(v, *c.REST)
+		things["restvalfield "+v] = fmt.Sprintf(v, struct{ R REST }{*c.REST})
+		things["restslice "+v] = fmt.Sprintf(v, []REST{*c.REST})
+		things["restmap "+v] = fmt.Sprintf(v, map[string]REST{"a": *c.REST})
+		things["optslice "+v] = fmt.Sprintf(v, []Options{o})
+		things["clientstruct "+v] = fmt.Sprintf(v, reflect.ValueOf(c).Elem().Interface())
 		things["clientval "+v] = fmt.Sprintf(v, struct{ C *Client }{c})
 	}
 	for name, s := range things {

@@ -23,13 +23,10 @@ func (o Options) LogValue() slog.Value {
 	return slog.GroupValue(slog.String("BaseURL", o.BaseURL), slog.String("Token", redacted))
 }
 
-// Format implements fmt.Formatter so the REST client's bot token is never
+// Format implements fmt.Formatter (value receiver, so a dereferenced or
+// embedded REST is covered too) so the REST client's bot token is never
 // printed by any fmt verb.
-func (r *REST) Format(f fmt.State, _ rune) {
-	if r == nil {
-		_, _ = fmt.Fprint(f, "<nil>")
-		return
-	}
+func (r REST) Format(f fmt.State, _ rune) {
 	_, _ = fmt.Fprintf(f, "mnema.REST{baseURL:%q, token:%s}", r.baseURL, redacted)
 }
 

@@ -136,7 +136,7 @@ func (c *Client) connectOnce(ctx context.Context, d *dispatcher) outcome {
 		}
 		return outcome{err: err}
 	}
-	hdr := http.Header{"Authorization": {"Bot " + c.opts.Token}, "User-Agent": {userAgent()}}
+	hdr := http.Header{"Authorization": {"Bot " + c.token()}, "User-Agent": {userAgent()}}
 	dialer := websocket.Dialer{Proxy: http.ProxyFromEnvironment, HandshakeTimeout: c.helloTimeout}
 	ws, resp, err := dialer.DialContext(ctx, u, hdr)
 	if resp != nil && resp.Body != nil {
