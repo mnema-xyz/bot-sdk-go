@@ -3,7 +3,7 @@
 All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 [semver](https://semver.org).
 
-## Unreleased
+## 0.6.1 (2026-12-18)
 
 - Security: with `Options.AllowForeignGateway`, the foreign address `GET /gateway` answers must still be a `wss://` address (`ws://` only for a loopback host or with `Options.AllowInsecure`) with a host; it is refused otherwise instead of receiving the bot token in clear text.
 
