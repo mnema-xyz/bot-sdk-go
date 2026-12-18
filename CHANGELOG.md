@@ -3,6 +3,11 @@
 All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 [semver](https://semver.org).
 
+## Unreleased
+
+- Security: the bot token no longer prints through `fmt` (`%v`, `%+v`, `%#v`) or `slog` for `Options`, `*REST` and `*Client`; it shows as `[redacted]`.
+- Security: the release workflow runs the tests in a read-only job; the job with `contents: write` runs no project code.
+
 ## 0.6.1 (2026-12-18)
 
 - Security: with `Options.AllowForeignGateway`, the foreign address `GET /gateway` answers must still be a `wss://` address (`ws://` only for a loopback host or with `Options.AllowInsecure`) with a host; it is refused otherwise instead of receiving the bot token in clear text.

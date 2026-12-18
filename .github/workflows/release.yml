@@ -11,12 +11,14 @@ permissions:
   contents: read
 
 jobs:
-  release:
-    name: release
+  # Runs repository code (tests) with a read-only token. The release job below
+  # holds contents: write and runs no project code.
+  test:
+    name: test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,6 +43,19 @@ jobs:
 
       - name: Test
         run: go test -race ./...
+
+  release:
+    name: release
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      # Only reads CHANGELOG.md; no Go toolchain and no project code runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Create GitHub release
         env:
