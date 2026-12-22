@@ -68,7 +68,13 @@ jobs:
             echo "::error::No changelog section found for $version in CHANGELOG.md"
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --notes "$notes"
+          # A release made by hand (or by an earlier, partly failed run) is kept;
+          # the module proxy warm-up below still runs.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME exists already: nothing to create"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --notes "$notes"
+          fi
 
       - name: Warm Go module proxy
         run: |
