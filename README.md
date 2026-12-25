@@ -232,7 +232,8 @@ bot cannot view, so an id's existence is not leaked
 The client keeps within the server's limits before it is told so: **50 requests
 per second** per bot and **5 messages per 5 seconds per channel** for posts and
 uploads (each channel has its own bucket, other routes have one per route). A
-`429` is waited out (`retry_after` of the body, else the `Retry-After` header; a
+`429` is waited out (`retry_after` of the body, else the `Retry-After` header as
+seconds or an HTTP date; a
 `global` one holds back every request) and sent again, at most
 `Options.MaxRetries` times (default 3); then the `429` is returned as a
 `*RESTError` with `RetryAfter` and `Global`. A `429` that asks for more than

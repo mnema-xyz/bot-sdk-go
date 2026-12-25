@@ -190,6 +190,23 @@ func TestA429IsWaitedOutAndRetried(t *testing.T) {
 	}
 }
 
+func TestRetryAfterHTTPDateIsHonored(t *testing.T) {
+	at := time.Now().Add(2 * time.Minute).UTC()
+	d := parseRateLimit(http.Header{"Retry-After": {at.Format(http.TimeFormat)}}, []byte("slow down"))
+	if d.RetryAfter < 90*time.Second || d.RetryAfter > 150*time.Second {
+		t.Fatalf("wait = %v, want about 2 minutes", d.RetryAfter)
+	}
+	past := time.Now().Add(-time.Minute).UTC().Format(http.TimeFormat)
+	if got := parseRateLimit(http.Header{"Retry-After": {past}}, nil).RetryAfter; got != time.Second {
+		t.Fatalf("past date wait = %v, want the 1s fallback", got)
+	}
+	// The body's retry_after still wins over a date header.
+	body := parseRateLimit(http.Header{"Retry-After": {at.Format(http.TimeFormat)}}, []byte(`{"retry_after":0.5}`))
+	if body.RetryAfter != 500*time.Millisecond {
+		t.Fatalf("body retry_after = %v, want 500ms", body.RetryAfter)
+	}
+}
+
 func TestRetryAfterHeaderIsUsedWithoutABody(t *testing.T) {
 	d := parseRateLimit(http.Header{"Retry-After": {"2"}, "X-Ratelimit-Global": {"true"}}, nil)
 	if d.RetryAfter != 2*time.Second || !d.Global {

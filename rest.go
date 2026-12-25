@@ -250,6 +250,22 @@ func seconds(s float64) time.Duration {
 	return time.Duration(s * float64(time.Second))
 }
 
+// retryAfterHeader reads a Retry-After value: delta-seconds, or an HTTP-date
+// (RFC 9110). A date already in the past, or anything else, gives 0.
+func retryAfterHeader(v string) time.Duration {
+	if s, err := strconv.ParseFloat(v, 64); err == nil {
+		return seconds(s)
+	}
+	at, err := http.ParseTime(v)
+	if err != nil {
+		return 0
+	}
+	if d := time.Until(at); d > 0 {
+		return d
+	}
+	return 0
+}
+
 func parseRateLimit(h http.Header, body []byte) *RESTError {
 	var rl struct {
 		Message    string  `json:"message"`
@@ -259,9 +275,7 @@ func parseRateLimit(h http.Header, body []byte) *RESTError {
 	_ = json.Unmarshal(body, &rl)
 	wait := seconds(rl.RetryAfter)
 	if wait <= 0 {
-		if s, err := strconv.ParseFloat(h.Get("Retry-After"), 64); err == nil {
-			wait = seconds(s)
-		}
+		wait = retryAfterHeader(h.Get("Retry-After"))
 	}
 	if wait <= 0 {
 		wait = time.Second

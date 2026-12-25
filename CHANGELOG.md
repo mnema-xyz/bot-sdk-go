@@ -11,6 +11,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 - `SetPresence` during a resume waits until the session is authenticated. An op 3 sent while the server has no session is closed with `4003`.
 - `Run` clears its session when it returns, so the next `Run` identifies. A resume stays inside one `Run`.
 - `Upload.LifetimeSeconds` sends `lifetime_seconds`, the same lifetime `MessageCreate` already had. `0` sends none.
+- A `Retry-After` HTTP date is honored. A number of seconds, and `retry_after` in the body, still win as before.
 
 ## 0.6.2 (2026-12-18)
 
