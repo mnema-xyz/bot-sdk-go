@@ -70,14 +70,17 @@ func (cn *conn) abort(code int, reason string) {
 func (cn *conn) run(ctx context.Context, d *dispatcher) outcome {
 	defer cn.wg.Wait()
 	defer cn.stop(websocket.CloseNormalClosure, "")
+	// watch starts before HELLO so a cancelled Run closes the socket at once.
+	// Until then the only wait is the read deadline (helloTimeout).
+	cn.wg.Add(1)
+	go cn.watch(ctx)
 	interval, err := cn.readHello()
 	if err != nil {
 		return cn.outcome(err)
 	}
-	cn.wg.Add(3)
+	cn.wg.Add(2)
 	go cn.writer()
 	go cn.heartbeat(interval)
-	go cn.watch(ctx)
 	if err := cn.greet(ctx); err != nil {
 		return cn.outcome(err)
 	}

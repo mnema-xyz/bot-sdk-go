@@ -3,6 +3,10 @@
 All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 [semver](https://semver.org).
 
+## Unreleased
+
+- `Run` returns as soon as its context ends while the gateway has accepted the socket and not yet sent HELLO, instead of waiting out the 30 second hello timeout.
+
 ## 0.6.2 (2026-12-18)
 
 - Security: the bot token no longer prints through `fmt` (`%v`, `%+v`, `%#v`) or `slog` for `Options`, `*REST` and `*Client`; it shows as `[redacted]`.
