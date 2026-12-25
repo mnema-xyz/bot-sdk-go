@@ -12,6 +12,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 - `Run` clears its session when it returns, so the next `Run` identifies. A resume stays inside one `Run`.
 - `Upload.LifetimeSeconds` sends `lifetime_seconds`, the same lifetime `MessageCreate` already had. `0` sends none.
 - A `Retry-After` HTTP date is honored. A number of seconds, and `retry_after` in the body, still win as before.
+- A download's last `429` pauses its bucket, as other REST calls already did, so later calls wait instead of repeating the request. A wait over `MaxRetryAfter` is still not stored.
 
 ## 0.6.2 (2026-12-18)
 

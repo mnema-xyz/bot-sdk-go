@@ -115,10 +115,15 @@ func (r *REST) download(ctx context.Context, path string, clearTimeout bool) (*h
 			return nil, parseError(res.StatusCode, body)
 		}
 		rl := parseRateLimit(res.Header, body)
-		if rl.RetryAfter > MaxRetryAfter || attempt >= r.maxRetries {
+		// A wait beyond the cap is not stored, as in REST.do. A shorter one
+		// is, even on the last try, so other calls wait instead of hammering.
+		if rl.RetryAfter > MaxRetryAfter {
 			return nil, rl
 		}
 		r.limits.pause(key, rl.Global, rl.RetryAfter+retryJitter())
+		if attempt >= r.maxRetries {
+			return nil, rl
+		}
 	}
 }
 

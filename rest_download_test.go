@@ -145,6 +145,24 @@ func TestOtherRoutesAnswerErrNotFoundForA404(t *testing.T) {
 	}
 }
 
+func TestDownloadPausesAfterTheLast429(t *testing.T) {
+	r, _ := restServer(t, func(w http.ResponseWriter, _ *http.Request, _ int) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{"message": "You are being rate limited.", "retry_after": 30, "global": true})
+	})
+	r.maxRetries = 0
+	_, err := r.DownloadAttachment(context.Background(), "a1", DownloadOptions{})
+	var re *RESTError
+	if !errors.As(err, &re) || !re.Global {
+		t.Fatalf("err = %v", err)
+	}
+	r.limits.mu.Lock()
+	pause := r.limits.globalPause
+	r.limits.mu.Unlock()
+	if pause.IsZero() || time.Until(pause) < 20*time.Second {
+		t.Fatalf("global pause = %v, want the 429 to hold other calls", pause)
+	}
+}
+
 func TestDownloadTimeoutOutlastsTheHTTPClientTimeout(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
