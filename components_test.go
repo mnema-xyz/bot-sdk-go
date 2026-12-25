@@ -146,6 +146,13 @@ func TestValidatorsRefuseWhatTheServerRefuses(t *testing.T) {
 			t.Fatalf("description %q: %v", desc, err)
 		}
 	}
+	long := strings.Repeat("ä", 101)
+	if err := (Manifest{ManifestVersion: 1, Name: "a", Commands: []CommandInput{{Name: "ask", Description: long}}}).Validate(); !errors.Is(err, ErrInvalidManifest) {
+		t.Fatalf("description of 101 characters: %v", err)
+	}
+	if err := (Manifest{ManifestVersion: 1, Name: "a", Commands: []CommandInput{{Name: "ask", Description: strings.Repeat("ä", 100)}}}).Validate(); err != nil {
+		t.Fatalf("description of 100 characters: %v", err)
+	}
 	dup := Manifest{ManifestVersion: 1, Name: "a", Commands: []CommandInput{{Name: "ask", Description: "One"}, {Name: "ask", Description: "Two"}}}
 	if err := dup.Validate(); !errors.Is(err, ErrInvalidManifest) {
 		t.Fatalf("duplicate command: %v", err)
