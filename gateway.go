@@ -67,7 +67,9 @@ type outcome struct {
 // ends (it then returns nil) or the gateway closes with a fatal code (4004,
 // 4013, 4014: it returns a *CloseError). Dropped connections inside this
 // call are resumed with the session ID and the last sequence number; when
-// the session cannot be resumed the client identifies again. When Run
+// the session cannot be resumed the client identifies again. A resume
+// address that accepts the socket and sends no HELLO is dropped, and the
+// next attempt uses the ordinary address. When Run
 // returns, that session is cleared, so the next Run identifies instead of
 // resuming a session this call already closed. Reconnects wait with
 // exponential backoff and jitter between 1 and 60 seconds, longer after

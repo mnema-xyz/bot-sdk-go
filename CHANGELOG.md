@@ -5,6 +5,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 
 ## Unreleased
 
+- A resume address that accepts the socket and never sends HELLO is dropped. The next attempt uses the ordinary gateway address and resumes the session.
 - A `GET /gateway` address this client will not dial ends `Run` with `ErrRefusedGateway`. A 5xx answer or a network error is still retried.
 - An activity name or state is sent as at most 64 characters, which is what the server keeps. A gateway frame that is still larger than 4096 bytes ends `Run` with `ErrFrameTooLarge` instead of reconnecting with the same payload.
 - `Run` returns as soon as its context ends while the gateway has accepted the socket and not yet sent HELLO, instead of waiting out the 30 second hello timeout.

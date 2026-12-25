@@ -77,6 +77,11 @@ func (cn *conn) run(ctx context.Context, d *dispatcher) outcome {
 	go cn.watch(ctx)
 	interval, err := cn.readHello()
 	if err != nil {
+		// A resume address that accepts the socket and never sends HELLO
+		// would be dialled on every attempt. Drop it, as a failed dial
+		// already does. The session id stays, so the next attempt resumes
+		// at the ordinary gateway address.
+		cn.c.updateSession(func(s *session) { s.resumeURL = "" })
 		return cn.outcome(err)
 	}
 	cn.wg.Add(2)
