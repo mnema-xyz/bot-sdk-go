@@ -338,6 +338,14 @@ func TestNewRESTRefusesABadBaseURLOrAMissingToken(t *testing.T) {
 	if _, err := NewREST(Options{BaseURL: "https://talk.example.org"}); err == nil {
 		t.Error("a missing token was accepted")
 	}
+	for _, tok := range []string{"mnb_abc\n", "mnb_abc\r\n", "mnb abc", " mnb_abc", "mnb_abc\t", "mnb_ä"} {
+		if _, err := NewREST(Options{BaseURL: "https://talk.example.org", Token: tok}); err == nil {
+			t.Errorf("NewREST accepted token %q", tok)
+		}
+	}
+	if _, err := NewREST(Options{BaseURL: "https://talk.example.org", Token: "mnb_abc-._~+/="}); err != nil {
+		t.Errorf("a printable token was refused: %v", err)
+	}
 }
 
 func TestMessagesDecodeComponentsAndEmbeds(t *testing.T) {

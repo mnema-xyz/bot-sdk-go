@@ -53,6 +53,9 @@ func NewREST(o Options) (*REST, error) {
 	if o.Token == "" {
 		return nil, errors.New("mnema: Token is required")
 	}
+	if strings.ContainsFunc(o.Token, func(r rune) bool { return r <= 0x20 || r >= 0x7f }) {
+		return nil, errors.New("mnema: Token must not contain whitespace or control characters")
+	}
 	hc := o.HTTPClient
 	if hc == nil {
 		// The bot API answers without redirects; one is answered as an error

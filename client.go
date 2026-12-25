@@ -20,7 +20,9 @@ const defaultHandlerConcurrency = 64
 type Options struct {
 	// BaseURL is the server's address, e.g. https://talk.example.org.
 	BaseURL string
-	// Token is the bot token (mnb_...).
+	// Token is the bot token (mnb_...). Whitespace or a control character is
+	// refused: it cannot be an Authorization header, and Run would otherwise
+	// retry the failure forever.
 	Token string
 	// Intents are the event classes the gateway session asks for.
 	Intents Intents
