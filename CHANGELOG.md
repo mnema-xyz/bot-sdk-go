@@ -18,7 +18,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 - A download's last `429` pauses its bucket, as other REST calls already did, so later calls wait instead of repeating the request. A wait over `MaxRetryAfter` is still not stored.
 - `New` and `NewREST` trim space, tab and newlines around the token, which an environment file often leaves. A character that cannot be sent in an `Authorization` header is refused, and that error does not contain the token.
 - Component, modal and manifest checks now refuse what the server refuses: a string select whose `min_values` or `max_values` exceeds its options, more default options than `max_values`, a text input value longer than its `max_length`, a homepage without a host or with credentials, a command without a description, and a command name used twice.
-- `Message`, `Channel`, `Attachment` and `Embed` keep fields Talk sends and the SDK used to drop: `ReplyTo`, `DirectMentions`, forum `Title`, `Tags`, `IsLocked`, `IsResolved` and `LastActivityAt`, picture `Width` and `Height`, channel `UserLimit`, `AutoDeleteHours`, `AutoDeleteScope`, `AutoDeleteFollowsDefault`, `IsLobby` and `IsStage`, and embed `TalkID` and `Call`.
+- `Message`, `Channel`, `Attachment` and `Embed` keep fields Talk sends and the SDK used to drop: `ReplyTo`, `DirectMentions`, forum `Title`, `Tags`, `IsLocked`, `IsResolved` and `LastActivityAt`, picture `Width` and `Height` (0 when the server did not measure them, so two copies still compare equal), channel `UserLimit`, `AutoDeleteHours`, `AutoDeleteScope`, `AutoDeleteFollowsDefault`, `IsLobby` and `IsStage`, and embed `TalkID` and `Call`.
 - The README configuration section names `AllowInsecure` and `AllowForeignGateway`.
 
 ## 0.6.2 (2026-12-18)

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -412,6 +413,25 @@ func TestMessageAndChannelKeepTheServerFields(t *testing.T) {
 	}
 }
 
+func TestTwoCopiesOfOnePictureCompare(t *testing.T) {
+	raw := []byte(`{"id":"a","url":"/u","original_filename":"p.png","mime_type":"image/png","size_bytes":1,"width":2,"height":2}`)
+	var a, b Attachment
+	if json.Unmarshal(raw, &a) != nil || json.Unmarshal(raw, &b) != nil {
+		t.Fatal("decode")
+	}
+	if a != b || !slices.Equal([]Attachment{a}, []Attachment{b}) || !map[Attachment]bool{a: true}[b] {
+		t.Fatal("two decodes of one picture are not equal")
+	}
+	plain := []byte(`{"id":"a","url":"/u","original_filename":"n.txt","mime_type":"text/plain","size_bytes":1}`)
+	var c, d Attachment
+	if json.Unmarshal(plain, &c) != nil || json.Unmarshal(plain, &d) != nil {
+		t.Fatal("decode")
+	}
+	if c != d || c.Width != 0 || c.Height != 0 {
+		t.Fatal("a file without a measured size does not compare equal")
+	}
+}
+
 func decodeMessage(t *testing.T, raw string) Message {
 	t.Helper()
 	var m Message
@@ -442,8 +462,7 @@ func messageKeepsForum(m Message, when time.Time) bool {
 }
 
 func messageKeepsMedia(m Message) bool {
-	a := len(m.Attachments) == 1 && m.Attachments[0].Width != nil && *m.Attachments[0].Width == 640 &&
-		m.Attachments[0].Height != nil && *m.Attachments[0].Height == 480
+	a := len(m.Attachments) == 1 && m.Attachments[0].Width == 640 && m.Attachments[0].Height == 480
 	return len(m.DirectMentions) == 1 && m.DirectMentions[0] == "u1" && a &&
 		len(m.Embeds) == 1 && m.Embeds[0].TalkID == "talk-1" && m.Embeds[0].Call == "missed"
 }

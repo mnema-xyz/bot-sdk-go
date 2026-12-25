@@ -225,10 +225,11 @@ type Attachment struct {
 	MimeType         string `json:"mime_type"`
 	SizeBytes        int64  `json:"size_bytes"`
 	IsDeleted        bool   `json:"is_deleted"`
-	// Width and Height are a picture's size in pixels. Absent for other files
-	// and for pictures uploaded before 3.1.
-	Width  *int `json:"width,omitempty"`
-	Height *int `json:"height,omitempty"`
+	// Width and Height are a picture's size in pixels. 0 means the server did
+	// not measure it: other files, and pictures uploaded before 3.1. They are
+	// plain numbers so two decodes of one file still compare equal.
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
 }
 
 // Reaction is the summary of one emoji on a message.

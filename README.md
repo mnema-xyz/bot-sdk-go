@@ -205,7 +205,8 @@ A `404` also matches `mnema.ErrNotFound`: `errors.Is(err, mnema.ErrNotFound)`.
 A message's `Attachments` carry `ID`, `URL` (`/api/bot/v1/media/{id}`),
 `Filename`, `ContentType` and `Size`, next to the same values under Mnema's
 internal names (`OriginalFilename`, `MimeType`, `SizeBytes`). A picture also
-carries `Width` and `Height` when the server measured them. A
+carries `Width` and `Height` in pixels; 0 means the server did not measure
+them. A
 `LifetimeSeconds` message carries `ExpiresAt`. `ReplyTo` is the quoted
 message. `DirectMentions` lists users named or reached through a role: a
 missing field is an older server, an empty list is no such mention. A forum
