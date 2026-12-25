@@ -57,16 +57,28 @@ type Category struct {
 
 // Channel is a channel the bot can view.
 type Channel struct {
-	ID              string    `json:"id"`
-	Name            string    `json:"name"`
-	Type            string    `json:"type"`
-	Topic           string    `json:"topic"`
-	CategoryID      *string   `json:"category_id"`
-	Number          int       `json:"number"`
-	SortOrder       int       `json:"sort_order"`
-	SlowModeSeconds int       `json:"slow_mode_seconds"`
-	Slug            string    `json:"slug,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
+	ID              string  `json:"id"`
+	Name            string  `json:"name"`
+	Type            string  `json:"type"`
+	Topic           string  `json:"topic"`
+	CategoryID      *string `json:"category_id"`
+	Number          int     `json:"number"`
+	SortOrder       int     `json:"sort_order"`
+	SlowModeSeconds int     `json:"slow_mode_seconds"`
+	Slug            string  `json:"slug,omitempty"`
+	// UserLimit is the most members a voice channel admits at once. 0 means no limit.
+	UserLimit int `json:"user_limit,omitempty"`
+	// AutoDeleteHours is how long until messages, or only their files, are removed. 0 means off.
+	AutoDeleteHours int `json:"auto_delete_hours,omitempty"`
+	// AutoDeleteScope is "all" or "attachments".
+	AutoDeleteScope string `json:"auto_delete_scope,omitempty"`
+	// AutoDeleteFollowsDefault is true when the channel uses the community default.
+	AutoDeleteFollowsDefault bool `json:"auto_delete_follows_default,omitempty"`
+	// IsLobby marks a Talk that opens a temporary Talk when someone joins.
+	IsLobby bool `json:"is_lobby,omitempty"`
+	// IsStage marks a Talk where only members with talk power speak.
+	IsStage   bool      `json:"is_stage,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Message is a message as the REST API and the gateway carry it.
@@ -85,21 +97,34 @@ type Message struct {
 	Attachments []Attachment `json:"attachments,omitempty"`
 	Reactions   []Reaction   `json:"reactions,omitempty"`
 	Mentions    []string     `json:"mentions,omitempty"`
-	MentionRole []string     `json:"mention_roles,omitempty"`
-	Number      int64        `json:"number"`
-	ParentID    string       `json:"parent_id,omitempty"`
-	ReplyToID   string       `json:"reply_to_id,omitempty"`
-	ReplyCount  int          `json:"reply_count"`
-	IsEdited    bool         `json:"is_edited"`
-	IsPinned    bool         `json:"is_pinned"`
-	Nonce       string       `json:"nonce,omitempty"`
-	Flags       int          `json:"flags,omitempty"`
-	Forward     *Forward     `json:"forward,omitempty"`
-	CreatedAt   time.Time    `json:"created_at"`
-	UpdatedAt   time.Time    `json:"updated_at"`
+	// DirectMentions are the users named or reached through a role, not only by
+	// @all or @here. A missing field is an older server; an empty list is none.
+	DirectMentions []string      `json:"direct_mentions,omitempty"`
+	MentionRole    []string      `json:"mention_roles,omitempty"`
+	Number         int64         `json:"number"`
+	ParentID       string        `json:"parent_id,omitempty"`
+	ReplyToID      string        `json:"reply_to_id,omitempty"`
+	ReplyTo        *ReplyPreview `json:"reply_to,omitempty"`
+	ReplyCount     int           `json:"reply_count"`
+	IsEdited       bool          `json:"is_edited"`
+	IsPinned       bool          `json:"is_pinned"`
+	Nonce          string        `json:"nonce,omitempty"`
+	Flags          int           `json:"flags,omitempty"`
+	Forward        *Forward      `json:"forward,omitempty"`
+	CreatedAt      time.Time     `json:"created_at"`
+	UpdatedAt      time.Time     `json:"updated_at"`
 	// ExpiresAt is when the server deletes the message, the end of its
 	// lifetime; nil on a message without one.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// Title is the title of a forum post.
+	Title string `json:"title,omitempty"`
+	// IsLocked and IsResolved describe a forum post.
+	IsLocked   bool `json:"is_locked,omitempty"`
+	IsResolved bool `json:"is_resolved,omitempty"`
+	// Tags are the forum tags on a forum post.
+	Tags []ForumTag `json:"tags,omitempty"`
+	// LastActivityAt is the latest reply in the thread, or the post's creation.
+	LastActivityAt *time.Time `json:"last_activity_at,omitempty"`
 }
 
 // MentionsUser reports whether the message mentions the user with the given id
@@ -118,6 +143,34 @@ type Forward struct {
 	Forwarded bool `json:"forwarded"`
 }
 
+// ReplyPreview is the quoted header of a reply. Deleted is true when the
+// original message no longer exists.
+type ReplyPreview struct {
+	ID                 string `json:"id"`
+	Deleted            bool   `json:"deleted,omitempty"`
+	UserID             string `json:"user_id,omitempty"`
+	Username           string `json:"username,omitempty"`
+	DisplayName        string `json:"display_name,omitempty"`
+	AvatarURL          string `json:"avatar_url,omitempty"`
+	Content            string `json:"content,omitempty"`
+	HasAttachments     bool   `json:"has_attachments,omitempty"`
+	AttachmentsRemoved bool   `json:"attachments_removed,omitempty"`
+	IsBot              bool   `json:"is_bot,omitempty"`
+	IsWebhook          bool   `json:"is_webhook,omitempty"`
+}
+
+// ForumTag is a tag an admin defined for a forum channel.
+type ForumTag struct {
+	ID        string    `json:"id"`
+	ChannelID string    `json:"channel_id"`
+	Name      string    `json:"name"`
+	Emoji     string    `json:"emoji,omitempty"`
+	Color     string    `json:"color,omitempty"`
+	Position  int       `json:"position,omitempty"`
+	Moderated bool      `json:"moderated,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 // Embed is a rich embed of a message.
 type Embed struct {
 	Title       string       `json:"title,omitempty"`
@@ -130,6 +183,10 @@ type Embed struct {
 	Image       *EmbedMedia  `json:"image,omitempty"`
 	Thumbnail   *EmbedMedia  `json:"thumbnail,omitempty"`
 	Fields      []EmbedField `json:"fields,omitempty"`
+	// TalkID, when set, makes the embed an invitation to that Talk.
+	TalkID string `json:"talk_id,omitempty"`
+	// Call is "missed" when the embed records a call nobody answered.
+	Call string `json:"call,omitempty"`
 }
 
 // EmbedAuthor is the author line of an embed.
@@ -168,6 +225,10 @@ type Attachment struct {
 	MimeType         string `json:"mime_type"`
 	SizeBytes        int64  `json:"size_bytes"`
 	IsDeleted        bool   `json:"is_deleted"`
+	// Width and Height are a picture's size in pixels. Absent for other files
+	// and for pictures uploaded before 3.1.
+	Width  *int `json:"width,omitempty"`
+	Height *int `json:"height,omitempty"`
 }
 
 // Reaction is the summary of one emoji on a message.

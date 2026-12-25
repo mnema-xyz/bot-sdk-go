@@ -358,3 +358,87 @@ func TestMessagesDecodeComponentsAndEmbeds(t *testing.T) {
 		t.Fatalf("message = %+v", m)
 	}
 }
+
+const serverMessageJSON = `{
+  "id":"m1","channel_id":"c1","content":"hi",
+  "reply_to":{"id":"m0","deleted":true,"user_id":"u1","content":"quoted"},
+  "direct_mentions":["u1"],
+  "title":"Post","is_locked":true,"is_resolved":true,
+  "tags":[{"id":"t1","channel_id":"c1","name":"bug","position":1,"moderated":true}],
+  "last_activity_at":"2026-12-25T12:00:00Z",
+  "attachments":[{"id":"a1","original_filename":"p.png","mime_type":"image/png","size_bytes":10,"url":"/api/bot/v1/media/a1","width":640,"height":480}],
+  "embeds":[{"talk_id":"talk-1","call":"missed"}],
+  "poll":{"question":"q"},"pinned_at":"2026-12-25T12:00:00Z","pinned_by":{"id":"u1"}
+}`
+
+const serverChannelJSON = `{
+  "id":"c1","name":"lounge","type":"voice",
+  "user_limit":12,"auto_delete_hours":48,"auto_delete_scope":"attachments",
+  "auto_delete_follows_default":true,"is_lobby":true,"is_stage":true,
+  "is_temp":true,"leader_id":"u1","previous_slugs":["old"],"auto_delete_days":2
+}`
+
+func TestMessageAndChannelKeepTheServerFields(t *testing.T) {
+	when := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	m := decodeMessage(t, serverMessageJSON)
+	ch := decodeChannel(t, serverChannelJSON)
+	if !messageKeepsReply(m) || !messageKeepsForum(m, when) || !messageKeepsMedia(m) || !channelKeepsTalkFields(ch) {
+		t.Fatalf("message = %+v\nchannel = %+v", m, ch)
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := decodeMessage(t, string(raw))
+	if !messageKeepsReply(back) || !messageKeepsForum(back, when) || !messageKeepsMedia(back) {
+		t.Fatalf("round trip = %+v", back)
+	}
+	var older, none Message
+	if json.Unmarshal([]byte(`{"id":"m"}`), &older) != nil || older.DirectMentions != nil {
+		t.Fatalf("older server: %#v", older.DirectMentions)
+	}
+	if json.Unmarshal([]byte(`{"id":"m","direct_mentions":[]}`), &none) != nil || none.DirectMentions == nil {
+		t.Fatalf("empty direct mentions: %#v", none.DirectMentions)
+	}
+}
+
+func decodeMessage(t *testing.T, raw string) Message {
+	t.Helper()
+	var m Message
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func decodeChannel(t *testing.T, raw string) Channel {
+	t.Helper()
+	var ch Channel
+	if err := json.Unmarshal([]byte(raw), &ch); err != nil {
+		t.Fatal(err)
+	}
+	return ch
+}
+
+func messageKeepsReply(m Message) bool {
+	r := m.ReplyTo
+	return r != nil && r.ID == "m0" && r.Deleted && r.UserID == "u1" && r.Content == "quoted"
+}
+
+func messageKeepsForum(m Message, when time.Time) bool {
+	return m.Title == "Post" && m.IsLocked && m.IsResolved &&
+		len(m.Tags) == 1 && m.Tags[0].ID == "t1" && m.Tags[0].Name == "bug" && m.Tags[0].Position == 1 && m.Tags[0].Moderated &&
+		m.LastActivityAt != nil && m.LastActivityAt.Equal(when)
+}
+
+func messageKeepsMedia(m Message) bool {
+	a := len(m.Attachments) == 1 && m.Attachments[0].Width != nil && *m.Attachments[0].Width == 640 &&
+		m.Attachments[0].Height != nil && *m.Attachments[0].Height == 480
+	return len(m.DirectMentions) == 1 && m.DirectMentions[0] == "u1" && a &&
+		len(m.Embeds) == 1 && m.Embeds[0].TalkID == "talk-1" && m.Embeds[0].Call == "missed"
+}
+
+func channelKeepsTalkFields(ch Channel) bool {
+	return ch.UserLimit == 12 && ch.AutoDeleteHours == 48 && ch.AutoDeleteScope == "attachments" &&
+		ch.AutoDeleteFollowsDefault && ch.IsLobby && ch.IsStage
+}

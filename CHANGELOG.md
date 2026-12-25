@@ -15,6 +15,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 - A download's last `429` pauses its bucket, as other REST calls already did, so later calls wait instead of repeating the request. A wait over `MaxRetryAfter` is still not stored.
 - `New` and `NewREST` refuse a token that contains whitespace or a control character. Such a token cannot be an `Authorization` header, and `Run` would otherwise retry that failure until the context ends.
 - Component, modal and manifest checks now refuse what the server refuses: a string select whose `min_values` or `max_values` exceeds its options, more default options than `max_values`, a text input value longer than its `max_length`, a homepage without a host or with credentials, a command without a description, and a command name used twice.
+- `Message`, `Channel`, `Attachment` and `Embed` keep fields Talk sends and the SDK used to drop: `ReplyTo`, `DirectMentions`, forum `Title`, `Tags`, `IsLocked`, `IsResolved` and `LastActivityAt`, picture `Width` and `Height`, channel `UserLimit`, `AutoDeleteHours`, `AutoDeleteScope`, `AutoDeleteFollowsDefault`, `IsLobby` and `IsStage`, and embed `TalkID` and `Call`.
 
 ## 0.6.2 (2026-12-18)
 

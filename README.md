@@ -200,8 +200,14 @@ A `404` also matches `mnema.ErrNotFound`: `errors.Is(err, mnema.ErrNotFound)`.
 
 A message's `Attachments` carry `ID`, `URL` (`/api/bot/v1/media/{id}`),
 `Filename`, `ContentType` and `Size`, next to the same values under Mnema's
-internal names (`OriginalFilename`, `MimeType`, `SizeBytes`). A
-`LifetimeSeconds` message carries `ExpiresAt`.
+internal names (`OriginalFilename`, `MimeType`, `SizeBytes`). A picture also
+carries `Width` and `Height` when the server measured them. A
+`LifetimeSeconds` message carries `ExpiresAt`. `ReplyTo` is the quoted
+message. `DirectMentions` lists users named or reached through a role: a
+missing field is an older server, an empty list is no such mention. A forum
+post carries `Title`, `Tags`, `IsLocked`, `IsResolved` and `LastActivityAt`.
+A voice channel carries `UserLimit`, `IsLobby`, `IsStage`, `AutoDeleteHours`
+and `AutoDeleteScope`. An embed can carry `TalkID` or `Call`.
 `DownloadAttachment` streams a file the bot can view. It needs Mnema Talk 3.3.0 or
 newer (bots can download attachments from that release on):
 
