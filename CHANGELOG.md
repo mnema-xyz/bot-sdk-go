@@ -9,6 +9,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 - `DownloadOptions.Timeout`, when set, is the deadline for the whole download and replaces `HTTPClient.Timeout` for that call.
 - `New` and `SetPresence` keep their own copy of the presence and its activity, so changing the caller's struct afterwards does not race the gateway.
 - `SetPresence` during a resume waits until the session is authenticated. An op 3 sent while the server has no session is closed with `4003`.
+- `Run` clears its session when it returns, so the next `Run` identifies. A resume stays inside one `Run`.
 
 ## 0.6.2 (2026-12-18)
 

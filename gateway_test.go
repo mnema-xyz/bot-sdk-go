@@ -299,6 +299,28 @@ func TestSetPresenceSendsOpThreeOnTheLiveConnection(t *testing.T) {
 	}
 }
 
+func TestRunAfterStopIdentifiesInsteadOfResuming(t *testing.T) {
+	g := newFakeGateway(t, 60000)
+	c := g.client(t, Options{Intents: IntentGuilds})
+	stop, _ := runClient(t, c)
+	fc := g.next(t)
+	fc.expect(t, opIdentify)
+	fc.ready(t, "s-1")
+	fc.dispatch(t, 2, "CHANNELS_UPDATE", map[string]any{})
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- c.Run(ctx) }()
+	g.next(t).expect(t, opIdentify)
+	cancel()
+	if err := waitFor(t, done, "second Run"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSetPresenceDuringResumeWaitsUntilIdentify(t *testing.T) {
 	g := newFakeGateway(t, 60000)
 	c := g.client(t, Options{Intents: IntentGuilds})

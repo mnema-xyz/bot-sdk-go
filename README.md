@@ -345,9 +345,11 @@ and port of the address the session connected to, using only its path and
 query on that address's scheme; any other resume address falls back to the
 address the session connected to; when the server answers `INVALID_SESSION` it identifies
 again on the same connection, and after `4000`, `4003` or `4005` it starts a
-new session. Reconnects wait with exponential backoff and jitter from 1 to 60
-seconds (at least 30 seconds after `4008`). Outgoing frames stay within 4096
-bytes (`mnema.ErrFrameTooLarge`) and 120 a minute.
+new session. The session is cleared when `Run` returns, so the next `Run`
+identifies instead of resuming a session this call already closed. Reconnects
+wait with exponential backoff and jitter from 1 to 60 seconds (at least 30
+seconds after `4008`). Outgoing frames stay within 4096 bytes
+(`mnema.ErrFrameTooLarge`) and 120 a minute.
 
 `Run` returns `nil` when the context ends, a `*mnema.CloseError` on the fatal
 close codes `4004` (bad or revoked token, disabled or banned bot), `4013` and

@@ -65,12 +65,14 @@ type outcome struct {
 
 // Run connects to the gateway and delivers events to the handlers until ctx
 // ends (it then returns nil) or the gateway closes with a fatal code (4004,
-// 4013, 4014: it returns a *CloseError). Dropped connections are resumed
-// with the session ID and the last sequence number; when the session cannot
-// be resumed the client identifies again. Reconnects wait with exponential
-// backoff and jitter between 1 and 60 seconds, longer after 4008. A REST
-// answer of 401 or 403 to GET /gateway is returned as a *RESTError. Run
-// waits for running handlers before it returns.
+// 4013, 4014: it returns a *CloseError). Dropped connections inside this
+// call are resumed with the session ID and the last sequence number; when
+// the session cannot be resumed the client identifies again. When Run
+// returns, that session is cleared, so the next Run identifies instead of
+// resuming a session this call already closed. Reconnects wait with
+// exponential backoff and jitter between 1 and 60 seconds, longer after
+// 4008. A REST answer of 401 or 403 to GET /gateway is returned as a
+// *RESTError. Run waits for running handlers before it returns.
 func (c *Client) Run(ctx context.Context) error {
 	if !c.running.CompareAndSwap(false, true) {
 		return ErrAlreadyRunning
@@ -81,6 +83,10 @@ func (c *Client) Run(ctx context.Context) error {
 	defer func() {
 		cancel()
 		d.wait()
+		// The server keeps a detached session for two minutes after a close.
+		// Leaving it here would make the next Run resume that session, replay
+		// the gap and skip OnReady.
+		c.updateSession(func(s *session) { *s = session{} })
 	}()
 	attempt := 0
 	for {
