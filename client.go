@@ -63,10 +63,11 @@ type Client struct {
 	logger  *slog.Logger
 	running atomic.Bool
 
-	mu       sync.Mutex
-	handlers handlers
-	presence *Presence
-	conn     *conn // the live connection, nil between connections
+	mu           sync.Mutex
+	handlers     handlers
+	presence     *Presence
+	sentPresence *Presence // last presence put on the wire, for the delta after IDENTIFY
+	conn         *conn     // the live connection, nil between connections
 
 	sessionMu sync.Mutex
 	session   session

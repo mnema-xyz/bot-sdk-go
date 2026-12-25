@@ -169,9 +169,10 @@ The bot's own messages are dispatched to it too; check `m.IsBot` (or compare
 whether a message mentions the bot.
 
 `c.SetPresence(ctx, mnema.Presence{Status: "dnd", Activity: &mnema.Activity{Name: "chess", Type: mnema.ActivityPlaying}})`
-sets the status (gateway op 3). It is kept and sent again with the next IDENTIFY
-and after a resume; `Options.Presence` sets the starting one. The server applies
-at most 5 updates a minute.
+sets the status (gateway op 3). Until the session is authenticated it is kept
+and sent with the next IDENTIFY, or again after RESUMED; it is not sent in
+between, because the server closes that frame with `4003`. `Options.Presence`
+sets the starting one. The server applies at most 5 updates a minute.
 
 ## REST
 

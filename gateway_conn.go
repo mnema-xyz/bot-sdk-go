@@ -36,11 +36,12 @@ type conn struct {
 	done chan struct{}
 	wg   sync.WaitGroup
 
-	once        sync.Once
-	acked       atomic.Bool
-	healthy     atomic.Bool
-	abortCode   atomic.Int64
-	closeReason string
+	once          sync.Once
+	acked         atomic.Bool
+	healthy       atomic.Bool
+	authenticated atomic.Bool // READY or RESUMED; op 3 before that is closed with 4003
+	abortCode     atomic.Int64
+	closeReason   string
 }
 
 func newConn(c *Client, ws *websocket.Conn, u string) *conn {
@@ -169,8 +170,8 @@ func (cn *conn) identify(ctx context.Context) error {
 		"intents":    int64(cn.c.opts.Intents),
 		"properties": map[string]string{"os": runtime.GOOS, "browser": "mnema-talk-sdk-go", "device": "mnema-talk-sdk-go"},
 	}
-	if p := cn.c.currentPresence(); p != nil {
-		d["presence"] = p.wire()
+	if w, ok := cn.c.takePresence(); ok {
+		d["presence"] = w
 	}
 	return cn.send(ctx, opIdentify, d)
 }
@@ -186,6 +187,7 @@ func (cn *conn) handle(ctx context.Context, f frame, d *dispatcher) error {
 	case opReconnect:
 		cn.abort(opReconnectCode, "reconnect requested")
 	case opInvalidSession:
+		cn.authenticated.Store(false)
 		cn.c.logger.Info("mnema: session cannot be resumed, identifying")
 		cn.c.updateSession(func(s *session) { *s = session{} })
 		return cn.identify(ctx)
@@ -196,6 +198,21 @@ func (cn *conn) handle(ctx context.Context, f frame, d *dispatcher) error {
 // opReconnectCode is the outcome of a RECONNECT frame: resume elsewhere.
 const opReconnectCode = 4901
 
+func (cn *conn) noteReady(r Ready) {
+	resume := sanitizeResumeURL(r.ResumeGatewayURL, cn.url)
+	cn.c.updateSession(func(s *session) { s.id, s.resumeURL = r.SessionID, resume })
+	cn.healthy.Store(true)
+	cn.authenticated.Store(true)
+}
+
+func (cn *conn) sendStoredPresence(ctx context.Context, take func() (presenceWire, bool)) error {
+	w, ok := take()
+	if !ok {
+		return nil
+	}
+	return cn.send(ctx, opPresenceUpdate, w)
+}
+
 func (cn *conn) handleDispatch(ctx context.Context, f frame, d *dispatcher) error {
 	switch f.T {
 	case "READY":
@@ -203,16 +220,16 @@ func (cn *conn) handleDispatch(ctx context.Context, f frame, d *dispatcher) erro
 		if err := json.Unmarshal(f.D, &r); err != nil {
 			return fmt.Errorf("mnema: undecodable READY: %w", err)
 		}
-		resume := sanitizeResumeURL(r.ResumeGatewayURL, cn.url)
-		cn.c.updateSession(func(s *session) { s.id, s.resumeURL = r.SessionID, resume })
-		cn.healthy.Store(true)
+		cn.noteReady(r)
+		if err := cn.sendStoredPresence(ctx, cn.c.presenceSinceIdentify); err != nil {
+			return err
+		}
 	case "RESUMED":
 		cn.healthy.Store(true)
-		if p := cn.c.currentPresence(); p != nil {
-			// The status ends with the bot's last connection, so it is set again.
-			if err := cn.send(ctx, opPresenceUpdate, p.wire()); err != nil {
-				return err
-			}
+		cn.authenticated.Store(true)
+		// The status ends with the bot's last connection, so it is set again.
+		if err := cn.sendStoredPresence(ctx, cn.c.takePresence); err != nil {
+			return err
 		}
 	}
 	// The sequence number is kept only for an event that was handed on: one

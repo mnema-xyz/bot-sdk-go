@@ -299,6 +299,36 @@ func TestSetPresenceSendsOpThreeOnTheLiveConnection(t *testing.T) {
 	}
 }
 
+func TestSetPresenceDuringResumeWaitsUntilIdentify(t *testing.T) {
+	g := newFakeGateway(t, 60000)
+	c := g.client(t, Options{Intents: IntentGuilds})
+	ready := make(chan struct{}, 1)
+	c.OnReady(func(context.Context, *Ready) { ready <- struct{}{} })
+	runClient(t, c)
+	fc := g.next(t)
+	fc.expect(t, opIdentify)
+	fc.ready(t, "s-1")
+	waitFor(t, ready, "READY")
+	fc.closeWith(t, 1006, "")
+
+	fc2 := g.next(t)
+	fc2.expect(t, opResume)
+	if err := c.SetPresence(context.Background(), Presence{Status: StatusDND}); err != nil {
+		t.Fatal(err)
+	}
+	fc2.write(t, opInvalidSession, false)
+	f := fc2.expect(t, opIdentify)
+	var body struct {
+		Presence *presenceWire `json:"presence"`
+	}
+	if err := json.Unmarshal(f.D, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Presence == nil || body.Presence.Status != StatusDND {
+		t.Fatalf("identify presence = %+v, want dnd", body.Presence)
+	}
+}
+
 func TestOutgoingFramesAboveTheLimitAreRefused(t *testing.T) {
 	cn := &conn{out: make(chan []byte, 1), done: make(chan struct{})}
 	big := make([]byte, maxFrameBytes)
