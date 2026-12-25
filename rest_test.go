@@ -411,6 +411,19 @@ func TestMessageAndChannelKeepTheServerFields(t *testing.T) {
 	if json.Unmarshal([]byte(`{"id":"m","direct_mentions":[]}`), &none) != nil || none.DirectMentions == nil {
 		t.Fatalf("empty direct mentions: %#v", none.DirectMentions)
 	}
+	emptyDirectMentionsStayEmpty(t, none)
+}
+
+func emptyDirectMentionsStayEmpty(t *testing.T, none Message) {
+	t.Helper()
+	stored, err := json.Marshal(none)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var again Message
+	if json.Unmarshal(stored, &again) != nil || again.DirectMentions == nil {
+		t.Fatalf("empty direct mentions after a store: %#v", again.DirectMentions)
+	}
 }
 
 func TestTwoCopiesOfOnePictureCompare(t *testing.T) {

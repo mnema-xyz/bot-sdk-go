@@ -99,7 +99,7 @@ type Message struct {
 	Mentions    []string     `json:"mentions,omitempty"`
 	// DirectMentions are the users named or reached through a role, not only by
 	// @all or @here. A missing field is an older server; an empty list is none.
-	DirectMentions []string      `json:"direct_mentions,omitempty"`
+	DirectMentions []string      `json:"direct_mentions"`
 	MentionRole    []string      `json:"mention_roles,omitempty"`
 	Number         int64         `json:"number"`
 	ParentID       string        `json:"parent_id,omitempty"`
