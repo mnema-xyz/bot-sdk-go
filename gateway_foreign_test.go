@@ -2,9 +2,13 @@ package mnema
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestAForeignGatewayAddressIsNotDialledWithTheToken(t *testing.T) {
@@ -57,6 +61,58 @@ func TestPlainHTTPBaseURLIsRefusedOffLoopback(t *testing.T) {
 		if _, err := NewREST(Options{BaseURL: base, Token: testToken}); err != nil {
 			t.Fatalf("%s refused: %v", base, err)
 		}
+	}
+}
+
+func TestARefusedGatewayAddressEndsRun(t *testing.T) {
+	cases := []struct {
+		answer  string
+		foreign bool
+	}{
+		{answer: "wss://evil.example.net/gw"},
+		{answer: "ws://attacker.example.net/gw", foreign: true},
+	}
+	for _, tc := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, GatewayInfo{URL: tc.answer})
+		}))
+		t.Cleanup(srv.Close)
+		c, err := New(Options{
+			BaseURL: srv.URL, Token: testToken, AllowForeignGateway: tc.foreign,
+			Logger: slog.New(slog.DiscardHandler),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.minBackoff, c.maxBackoff = time.Millisecond, 2*time.Millisecond
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		err = c.Run(ctx)
+		cancel()
+		if !errors.Is(err, ErrRefusedGateway) {
+			t.Fatalf("answer %q: Run = %v, want ErrRefusedGateway", tc.answer, err)
+		}
+	}
+}
+
+func TestAGatewayLookupFailureIsRetried(t *testing.T) {
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(srv.Close)
+	c, err := New(Options{BaseURL: srv.URL, Token: testToken, Logger: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.minBackoff, c.maxBackoff = time.Millisecond, 2*time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
+	defer cancel()
+	if err := c.Run(ctx); err != nil {
+		t.Fatalf("Run = %v, want nil when the context ends", err)
+	}
+	if n.Load() < 2 {
+		t.Fatalf("GET /gateway called %d times", n.Load())
 	}
 }
 

@@ -3,6 +3,25 @@
 All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 [semver](https://semver.org).
 
+## 0.7.0 (2026-12-25)
+
+- A resume address that accepts the socket and never sends HELLO is dropped. The next attempt uses the ordinary gateway address and resumes the session.
+- A `GET /gateway` address this client will not dial ends `Run` with `ErrRefusedGateway`. A 5xx answer or a network error is still retried.
+- An activity name or state is sent as at most 64 characters, which is what the server keeps. A gateway frame that is still larger than 4096 bytes ends `Run` with `ErrFrameTooLarge` instead of reconnecting with the same payload.
+- `Run` returns as soon as its context ends while the gateway has accepted the socket and not yet sent HELLO, instead of waiting out the 30 second hello timeout.
+- `DownloadOptions.Timeout`, when set, is the deadline for the whole download and replaces `HTTPClient.Timeout` for that call.
+- `New` and `SetPresence` keep their own copy of the presence and its activity, so changing the caller's struct afterwards does not race the gateway.
+- `SetPresence` during a resume returns at once and holds the status until the session is authenticated. An op 3 sent while the server has no session is closed with `4003`.
+- `Run` clears its session when it returns, so the next `Run` identifies. Events from between the two calls are not replayed. A resume stays inside one `Run`.
+- `Upload.LifetimeSeconds` sends `lifetime_seconds`, the same lifetime `MessageCreate` already had. `0` sends none.
+- A `Retry-After` HTTP date is honored. A number of seconds, and `retry_after` in the body, still win as before.
+- A download's last `429` pauses its bucket, as other REST calls already did, so later calls wait instead of repeating the request. A wait over `MaxRetryAfter` is still not stored.
+- `New` and `NewREST` trim space, tab and newlines around the token, which an environment file often leaves. A character that cannot be sent in an `Authorization` header is refused, and that error does not contain the token.
+- Component, modal and manifest checks now refuse what the server refuses: a string select whose `min_values` or `max_values` exceeds its options, more default options than `max_values`, a text input value longer than its `max_length`, a homepage without a host or with credentials, a command without a description, and a command name used twice.
+- An empty `DirectMentions` list stays empty when a message is stored and read back. A missing field still means an older server.
+- `Message`, `Channel`, `Attachment` and `Embed` keep fields Talk sends and the SDK used to drop: `ReplyTo`, `DirectMentions`, forum `Title`, `Tags`, `IsLocked`, `IsResolved` and `LastActivityAt`, picture `Width` and `Height` (0 when the server did not measure them, so two copies still compare equal), channel `UserLimit`, `AutoDeleteHours`, `AutoDeleteScope`, `AutoDeleteFollowsDefault`, `IsLobby` and `IsStage`, and embed `TalkID` and `Call`.
+- The README configuration section names `AllowInsecure` and `AllowForeignGateway`.
+
 ## 0.6.2 (2026-12-18)
 
 - Security: the bot token no longer prints through `fmt` (`%v`, `%+v`, `%#v`) or `slog` for `Options`, `*REST` and `*Client`; it shows as `[redacted]`.

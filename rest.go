@@ -50,8 +50,16 @@ func NewREST(o Options) (*REST, error) {
 	if u.Scheme == "http" && !o.AllowInsecure && !isLoopbackHost(u.Hostname()) {
 		return nil, fmt.Errorf("mnema: BaseURL %q is not https; set Options.AllowInsecure to send the token in clear text", o.BaseURL)
 	}
+	// An environment file often leaves a newline, and the server trims the
+	// Authorization header the same way. IDENTIFY does not, so both copies
+	// are the trimmed token. Only a character net/http will not send is an
+	// error, and the error does not repeat the token.
+	o.Token = strings.TrimSpace(o.Token)
 	if o.Token == "" {
 		return nil, errors.New("mnema: Token is required")
+	}
+	if tokenCannotBeSent(o.Token) {
+		return nil, errors.New("mnema: Token contains a character that cannot be sent in an Authorization header")
 	}
 	hc := o.HTTPClient
 	if hc == nil {
@@ -68,6 +76,19 @@ func NewREST(o Options) (*REST, error) {
 		retries = 0
 	}
 	return &REST{baseURL: base, token: o.Token, http: hc, limits: newLimiter(), maxRetries: retries, logger: loggerOr(o.Logger)}, nil
+}
+
+// tokenCannotBeSent reports whether s holds a byte net/http refuses in a
+// header value: a control character other than tab, or DEL. Space, tab and
+// non-ASCII can be sent; TrimSpace has already removed space around s.
+func tokenCannotBeSent(s string) bool {
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if (b < ' ' && b != '\t') || b == 0x7f {
+			return true
+		}
+	}
+	return false
 }
 
 // isLoopbackHost reports whether host is localhost or a loopback address.
@@ -250,6 +271,22 @@ func seconds(s float64) time.Duration {
 	return time.Duration(s * float64(time.Second))
 }
 
+// retryAfterHeader reads a Retry-After value: delta-seconds, or an HTTP-date
+// (RFC 9110). A date already in the past, or anything else, gives 0.
+func retryAfterHeader(v string) time.Duration {
+	if s, err := strconv.ParseFloat(v, 64); err == nil {
+		return seconds(s)
+	}
+	at, err := http.ParseTime(v)
+	if err != nil {
+		return 0
+	}
+	if d := time.Until(at); d > 0 {
+		return d
+	}
+	return 0
+}
+
 func parseRateLimit(h http.Header, body []byte) *RESTError {
 	var rl struct {
 		Message    string  `json:"message"`
@@ -259,9 +296,7 @@ func parseRateLimit(h http.Header, body []byte) *RESTError {
 	_ = json.Unmarshal(body, &rl)
 	wait := seconds(rl.RetryAfter)
 	if wait <= 0 {
-		if s, err := strconv.ParseFloat(h.Get("Retry-After"), 64); err == nil {
-			wait = seconds(s)
-		}
+		wait = retryAfterHeader(h.Get("Retry-After"))
 	}
 	if wait <= 0 {
 		wait = time.Second

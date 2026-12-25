@@ -113,11 +113,13 @@ mnema.New(mnema.Options{
 ```
 
 - `BaseURL`: the server address, e.g. `https://talk.example.org`.
-- `Token`: the bot token (`mnb_...`).
+- `Token`: the bot token (`mnb_...`). Space, tab and newlines around it are removed. A character that cannot be sent in an `Authorization` header is refused, and that error does not contain the token.
 - `Intents`: bitwise OR of `IntentGuilds` (1), `IntentGuildMembers` (2),
   `IntentGuildMessages` (512), `IntentGuildMessageReactions` (1024). Interactions
   need none. Asking for more than the admin allowed closes with `4014`.
-- `Presence`: initial status and activity sent in IDENTIFY. Activity types are
+- `Presence`: initial status and activity sent in IDENTIFY. The activity name
+  and state are sent as at most 64 characters, which is what the server keeps.
+  Activity types are
   `ActivityPlaying` (0), `ActivityListening` (2), `ActivityWatching` (3),
   `ActivityCustom` (4), `ActivityCompeting` (5).
 - `Logger`: `*slog.Logger`, nil defaults to `slog.Default()`.
@@ -131,6 +133,8 @@ mnema.New(mnema.Options{
 - `MaxRetries`: bounds how often a request answered with 429 is retried (0 means 3,
   a negative value none).
 - `GatewayURL`: overrides the gateway address returned by `GET /gateway`.
+- `AllowForeignGateway`: dial a `GET /gateway` address that is not the host and port of `BaseURL`. Off by default, because that upgrade carries the bot token. An address this client will not dial ends `Run` with `ErrRefusedGateway` instead of retrying.
+- `AllowInsecure`: allow an `http://` `BaseURL` or a `ws://` gateway address for a host that is not loopback. The bot token and every message then travel in clear text. A loopback host does not need it.
 - `HandlerConcurrency`: bounds concurrent dispatch handler goroutines (0 means 64).
 
 ## Handlers
@@ -169,9 +173,10 @@ The bot's own messages are dispatched to it too; check `m.IsBot` (or compare
 whether a message mentions the bot.
 
 `c.SetPresence(ctx, mnema.Presence{Status: "dnd", Activity: &mnema.Activity{Name: "chess", Type: mnema.ActivityPlaying}})`
-sets the status (gateway op 3). It is kept and sent again with the next IDENTIFY
-and after a resume; `Options.Presence` sets the starting one. The server applies
-at most 5 updates a minute.
+sets the status (gateway op 3). Until the session is authenticated it is kept
+and sent with the next IDENTIFY, or again after RESUMED; it is not sent in
+between, because the server closes that frame with `4003`. `Options.Presence`
+sets the starting one. The server applies at most 5 updates a minute.
 
 ## REST
 
@@ -179,7 +184,7 @@ at most 5 updates a minute.
 `Me`, `Gateway`, `Channels`, `Messages(ctx, ch, mnema.MessageQuery{Limit, Before, After, Around})`,
 `Message`, `CreateMessage(ctx, ch, mnema.MessageCreate{Content, Embeds, Components, AllowedMentions, MessageReference, ParentID, LifetimeSeconds})`,
 `EditMessage(ctx, ch, id, mnema.MessageEdit{Content, Components})`, `DeleteMessage`,
-`AddReaction`, `RemoveReaction`, `Upload(ctx, ch, mnema.Upload{Name, Reader, Content, ...})`,
+`AddReaction`, `RemoveReaction`, `Upload(ctx, ch, mnema.Upload{Name, Reader, Content, LifetimeSeconds, ...})`,
 `DownloadAttachment(ctx, id, mnema.DownloadOptions{MaxBytes, Timeout})`,
 `Members`, `Member`, `Commands`, `SetCommands`, `CreateCommand`, `DeleteCommand`.
 Ids are UUID strings. Optional fields of edits are pointers: `mnema.Ptr("text")`;
@@ -199,8 +204,15 @@ A `404` also matches `mnema.ErrNotFound`: `errors.Is(err, mnema.ErrNotFound)`.
 
 A message's `Attachments` carry `ID`, `URL` (`/api/bot/v1/media/{id}`),
 `Filename`, `ContentType` and `Size`, next to the same values under Mnema's
-internal names (`OriginalFilename`, `MimeType`, `SizeBytes`). A
-`LifetimeSeconds` message carries `ExpiresAt`.
+internal names (`OriginalFilename`, `MimeType`, `SizeBytes`). A picture also
+carries `Width` and `Height` in pixels; 0 means the server did not measure
+them. A
+`LifetimeSeconds` message carries `ExpiresAt`. `ReplyTo` is the quoted
+message. `DirectMentions` lists users named or reached through a role: a
+missing field is an older server, an empty list is no such mention. A forum
+post carries `Title`, `Tags`, `IsLocked`, `IsResolved` and `LastActivityAt`.
+A voice channel carries `UserLimit`, `IsLobby`, `IsStage`, `AutoDeleteHours`
+and `AutoDeleteScope`. An embed can carry `TalkID` or `Call`.
 `DownloadAttachment` streams a file the bot can view. It needs Mnema Talk 3.3.0 or
 newer (bots can download attachments from that release on):
 
@@ -217,8 +229,11 @@ data, err := io.ReadAll(d.Body) // a *mnema.MaxBytesError past MaxBytes
 `d.ContentType`, `d.Filename` (from `Content-Disposition`) and `d.Size` (the
 `Content-Length`, `-1` when unknown) describe the file. With `MaxBytes`, a larger
 announced size is refused before the body is read, and a body that turns out
-larger fails while reading, with a `*mnema.MaxBytesError`. `Timeout` covers
-reading the body too; closing `Body` ends it. Redirects are not followed (a
+larger fails while reading, with a `*mnema.MaxBytesError`. A set `Timeout` is the
+deadline for the whole download, body included, and replaces `HTTPClient.Timeout`
+for that call (a client with a 60 second timeout can still download for longer).
+`0` leaves the deadline to the context and the HTTP client. Closing `Body` ends
+it. Redirects are not followed (a
 `3xx` is a `*RESTError`). The server answers `404`, never `403`, for a file the
 bot cannot view, so an id's existence is not leaked
 ([Downloading attachments](https://github.com/mnema-xyz/talk/blob/main/doc/bots.md#downloading-attachments)).
@@ -228,8 +243,9 @@ bot cannot view, so an id's existence is not leaked
 The client keeps within the server's limits before it is told so: **50 requests
 per second** per bot and **5 messages per 5 seconds per channel** for posts and
 uploads (each channel has its own bucket, other routes have one per route). A
-`429` is waited out (`retry_after` of the body, else the `Retry-After` header; a
-`global` one holds back every request) and sent again, at most
+`429` is waited out (`retry_after` of the body, else the `Retry-After` header as
+seconds or an HTTP date; a `global` one holds back every request, including
+after a download's last try) and sent again, at most
 `Options.MaxRetries` times (default 3); then the `429` is returned as a
 `*RESTError` with `RetryAfter` and `Global`. A `429` that asks for more than
 60 seconds (`mnema.MaxRetryAfter`) is not waited for: it is returned at once.
@@ -322,7 +338,8 @@ Builders: `ActionRow`, `Button{...}` and `PrimaryButton`, `SecondaryButton`,
 `Validate()` on each builder, `mnema.ValidateComponents(rows)` and
 `Modal.Validate()` check the documented limits (5 rows, 25 components, 5
 buttons or one select per row, `custom_id` 1 to 100 characters and unique,
-labels, options, placeholders, min/max values, text input lengths); the SDK
+labels, options, placeholders, min and max values within the option count,
+max values at least the number of default options, text input lengths); the SDK
 runs them before every request that carries components or a modal, and the
 errors wrap `mnema.ErrInvalidComponent`. The full rules are in
 [Message components](https://github.com/mnema-xyz/talk/blob/main/doc/bots.md#message-components) and
@@ -339,16 +356,25 @@ reconnects and **resumes** (session ID and last sequence number, within the
 server's 2 minutes) at READY's `resume_gateway_url` when it names the host
 and port of the address the session connected to, using only its path and
 query on that address's scheme; any other resume address falls back to the
-address the session connected to; when the server answers `INVALID_SESSION` it identifies
+address the session connected to. A resume address that accepts the socket
+and never sends HELLO is dropped, and the next attempt uses the ordinary
+gateway address and resumes. When the server answers `INVALID_SESSION` it identifies
 again on the same connection, and after `4000`, `4003` or `4005` it starts a
-new session. Reconnects wait with exponential backoff and jitter from 1 to 60
-seconds (at least 30 seconds after `4008`). Outgoing frames stay within 4096
-bytes (`mnema.ErrFrameTooLarge`) and 120 a minute.
+new session. The session is cleared when `Run` returns, so the next `Run`
+identifies instead of resuming a session this call already closed. Events
+from between the two calls are not replayed. Reconnects
+wait with exponential backoff and jitter from 1 to 60 seconds (at least 30
+seconds after `4008`). Outgoing frames stay within 4096 bytes and 120 a
+minute. A frame that is still larger ends `Run` with `mnema.ErrFrameTooLarge`
+instead of reconnecting with the same payload.
 
 `Run` returns `nil` when the context ends, a `*mnema.CloseError` on the fatal
 close codes `4004` (bad or revoked token, disabled or banned bot), `4013` and
-`4014` (intents), and a `*mnema.RESTError` when `GET /gateway` answers 401 or
-403.
+`4014` (intents), `mnema.ErrFrameTooLarge` when an outgoing frame is still
+above 4096 bytes, an error wrapping `mnema.ErrRefusedGateway` when
+`GET /gateway` answers an address this client will not dial, and a
+`*mnema.RESTError` when that call answers 401 or 403. A 5xx or a network
+error from `GET /gateway` is retried.
 
 ## The add link
 
@@ -366,8 +392,9 @@ link, err := mnema.AddBotLink("https://talk.example.org", mnema.Manifest{
 // https://talk.example.org/admin/bots/add#manifest=<base64url JSON>
 ```
 
-The manifest is validated first (name, description, https homepage, avatar
-data URL, intent and permission names, commands) and travels in the URL
+The manifest is validated first (name, description, an https homepage with a
+host and no credentials, avatar data URL, intent and permission names,
+commands with a description and a unique name) and travels in the URL
 fragment, which the browser never sends to the server.
 
 ## Versioning and support

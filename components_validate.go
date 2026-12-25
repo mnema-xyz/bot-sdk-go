@@ -164,13 +164,7 @@ func validateSelectBase(c Component) error {
 	if runes(c.Placeholder) > MaxPlaceholderLength {
 		return invalid("placeholder longer than %d characters", MaxPlaceholderLength)
 	}
-	minV, maxV := 1, 1
-	if c.MinValues != nil {
-		minV = *c.MinValues
-	}
-	if c.MaxValues != nil {
-		maxV = *c.MaxValues
-	}
+	minV, maxV := selectBounds(c)
 	if minV < 0 || minV > MaxSelectValues || maxV < 1 || maxV > MaxSelectValues {
 		return invalid("min_values must be 0 to %d and max_values 1 to %d", MaxSelectValues, MaxSelectValues)
 	}
@@ -178,6 +172,17 @@ func validateSelectBase(c Component) error {
 		return invalid("min_values %d is above max_values %d", minV, maxV)
 	}
 	return nil
+}
+
+func selectBounds(c Component) (minV, maxV int) {
+	minV, maxV = 1, 1
+	if c.MinValues != nil {
+		minV = *c.MinValues
+	}
+	if c.MaxValues != nil {
+		maxV = *c.MaxValues
+	}
+	return minV, maxV
 }
 
 func validateStringSelect(c Component) error {
@@ -188,6 +193,7 @@ func validateStringSelect(c Component) error {
 		return invalid("a string select needs 1 to %d options", MaxSelectOptions)
 	}
 	values := map[string]bool{}
+	defaults := 0
 	for _, o := range c.Options {
 		if err := validateOption(o); err != nil {
 			return err
@@ -196,6 +202,16 @@ func validateStringSelect(c Component) error {
 			return invalid("option value %q is used twice", o.Value)
 		}
 		values[o.Value] = true
+		if o.Default {
+			defaults++
+		}
+	}
+	minV, maxV := selectBounds(c)
+	if minV > len(c.Options) || maxV > len(c.Options) {
+		return invalid("min_values and max_values cannot exceed the number of options")
+	}
+	if defaults > maxV {
+		return invalid("more options are default than max_values allows")
 	}
 	return nil
 }
@@ -230,8 +246,8 @@ func validateTextInput(c Component) error {
 	if minL < 0 || minL > MaxInputTextLength || maxL < 1 || maxL > MaxInputTextLength || minL > maxL {
 		return invalid("min_length must be 0 to %d, max_length 1 to %d, min not above max", MaxInputTextLength, MaxInputTextLength)
 	}
-	if runes(c.Value) > MaxInputTextLength || runes(c.Placeholder) > MaxInputPlaceholder {
-		return invalid("value up to %d and placeholder up to %d characters", MaxInputTextLength, MaxInputPlaceholder)
+	if runes(c.Value) > maxL || runes(c.Placeholder) > MaxInputPlaceholder {
+		return invalid("value up to max_length (%d) and placeholder up to %d characters", maxL, MaxInputPlaceholder)
 	}
 	return nil
 }

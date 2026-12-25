@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -296,6 +297,85 @@ func TestSetPresenceSendsOpThreeOnTheLiveConnection(t *testing.T) {
 	}
 	if err := c.SetPresence(context.Background(), Presence{Status: StatusOnline, Activity: &Activity{Name: "x", Type: 1}}); err == nil {
 		t.Fatal("a streaming activity was accepted")
+	}
+}
+
+func TestRunAfterStopIdentifiesInsteadOfResuming(t *testing.T) {
+	g := newFakeGateway(t, 60000)
+	c := g.client(t, Options{Intents: IntentGuilds})
+	stop, _ := runClient(t, c)
+	fc := g.next(t)
+	fc.expect(t, opIdentify)
+	fc.ready(t, "s-1")
+	fc.dispatch(t, 2, "CHANNELS_UPDATE", map[string]any{})
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- c.Run(ctx) }()
+	g.next(t).expect(t, opIdentify)
+	cancel()
+	if err := waitFor(t, done, "second Run"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSetPresenceDuringResumeWaitsUntilIdentify(t *testing.T) {
+	g := newFakeGateway(t, 60000)
+	c := g.client(t, Options{Intents: IntentGuilds})
+	ready := make(chan struct{}, 1)
+	c.OnReady(func(context.Context, *Ready) { ready <- struct{}{} })
+	runClient(t, c)
+	fc := g.next(t)
+	fc.expect(t, opIdentify)
+	fc.ready(t, "s-1")
+	waitFor(t, ready, "READY")
+	fc.closeWith(t, 1006, "")
+
+	fc2 := g.next(t)
+	fc2.expect(t, opResume)
+	if err := c.SetPresence(context.Background(), Presence{Status: StatusDND}); err != nil {
+		t.Fatal(err)
+	}
+	fc2.write(t, opInvalidSession, false)
+	f := fc2.expect(t, opIdentify)
+	var body struct {
+		Presence *presenceWire `json:"presence"`
+	}
+	if err := json.Unmarshal(f.D, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Presence == nil || body.Presence.Status != StatusDND {
+		t.Fatalf("identify presence = %+v, want dnd", body.Presence)
+	}
+}
+
+func TestALongActivityStillIdentifies(t *testing.T) {
+	g := newFakeGateway(t, 60000)
+	long := strings.Repeat("x", 4000)
+	c := g.client(t, Options{Intents: IntentGuilds, Presence: &Presence{Status: StatusOnline, Activity: &Activity{Name: long, Type: ActivityPlaying}}})
+	runClient(t, c)
+	f := g.next(t).expect(t, opIdentify)
+	var body struct {
+		Presence *presenceWire `json:"presence"`
+	}
+	if err := json.Unmarshal(f.D, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Presence == nil || len(body.Presence.Activities) != 1 || body.Presence.Activities[0].Name != strings.Repeat("x", 64) {
+		t.Fatalf("identify presence = %+v", body.Presence)
+	}
+	if got := c.currentPresence().Activity.Name; got != long {
+		t.Fatalf("stored name has length %d", len(got))
+	}
+}
+
+func TestAFrameTooLargeEndsRun(t *testing.T) {
+	out := (&conn{}).outcome(ErrFrameTooLarge)
+	if !errors.Is(out.fatal, ErrFrameTooLarge) {
+		t.Fatalf("fatal = %v", out.fatal)
 	}
 }
 

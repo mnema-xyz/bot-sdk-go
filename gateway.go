@@ -65,12 +65,19 @@ type outcome struct {
 
 // Run connects to the gateway and delivers events to the handlers until ctx
 // ends (it then returns nil) or the gateway closes with a fatal code (4004,
-// 4013, 4014: it returns a *CloseError). Dropped connections are resumed
-// with the session ID and the last sequence number; when the session cannot
-// be resumed the client identifies again. Reconnects wait with exponential
-// backoff and jitter between 1 and 60 seconds, longer after 4008. A REST
-// answer of 401 or 403 to GET /gateway is returned as a *RESTError. Run
-// waits for running handlers before it returns.
+// 4013, 4014: it returns a *CloseError). Dropped connections inside this
+// call are resumed with the session ID and the last sequence number; when
+// the session cannot be resumed the client identifies again. A resume
+// address that accepts the socket and sends no HELLO is dropped, and the
+// next attempt uses the ordinary address. When Run
+// returns, that session is cleared, so the next Run identifies instead of
+// resuming a session this call already closed. Events from between the two
+// calls are not replayed. Reconnects wait with
+// exponential backoff and jitter between 1 and 60 seconds, longer after
+// 4008. GET /gateway answering 401 or 403 is returned as a *RESTError.
+// An address this client will not dial is returned as an error wrapping
+// ErrRefusedGateway. An outgoing frame still above 4096 bytes is returned
+// as ErrFrameTooLarge. Run waits for running handlers before it returns.
 func (c *Client) Run(ctx context.Context) error {
 	if !c.running.CompareAndSwap(false, true) {
 		return ErrAlreadyRunning
@@ -81,6 +88,10 @@ func (c *Client) Run(ctx context.Context) error {
 	defer func() {
 		cancel()
 		d.wait()
+		// The server keeps a detached session for two minutes after a close.
+		// Leaving it here would make the next Run resume that session, replay
+		// the gap and skip OnReady.
+		c.updateSession(func(s *session) { *s = session{} })
 	}()
 	attempt := 0
 	for {
@@ -130,8 +141,7 @@ func newSessionAfter(code int) bool {
 func (c *Client) connectOnce(ctx context.Context, d *dispatcher) outcome {
 	u, err := c.dialURL(ctx)
 	if err != nil {
-		var re *RESTError
-		if errors.As(err, &re) && (re.Status == http.StatusUnauthorized || re.Status == http.StatusForbidden) {
+		if gatewayLookupStopsRun(err) {
 			return outcome{fatal: err}
 		}
 		return outcome{err: err}
@@ -161,6 +171,16 @@ func (c *Client) connectOnce(ctx context.Context, d *dispatcher) outcome {
 	return out
 }
 
+// gatewayLookupStopsRun reports a GET /gateway failure Run must not retry.
+// A 5xx or a network error stays retryable.
+func gatewayLookupStopsRun(err error) bool {
+	var re *RESTError
+	if errors.As(err, &re) && (re.Status == http.StatusUnauthorized || re.Status == http.StatusForbidden) {
+		return true
+	}
+	return errors.Is(err, ErrRefusedGateway)
+}
+
 // dialURL is the address of the next connection: the resume address of a
 // live session, the configured GatewayURL, or what GET /gateway answers.
 func (c *Client) dialURL(ctx context.Context) (string, error) {
@@ -179,12 +199,12 @@ func (c *Client) dialURL(ctx context.Context) (string, error) {
 	}
 	if !gatewayOnConfiguredServer(info.URL, c.REST.baseURL) {
 		if !c.opts.AllowForeignGateway {
-			return "", fmt.Errorf("mnema: GET /gateway answered an address outside the configured BaseURL; set Options.AllowForeignGateway to dial it")
+			return "", fmt.Errorf("%w: GET /gateway answered an address outside the configured BaseURL; set Options.AllowForeignGateway to dial it", ErrRefusedGateway)
 		}
 		// The opt-in allows another host, not another security level: the
 		// address needs a host, ws or wss, and wss unless AllowInsecure.
 		if err := checkGatewayURL(info.URL, c.opts.AllowInsecure); err != nil {
-			return "", fmt.Errorf("mnema: GET /gateway answered an unusable foreign address: %w", err)
+			return "", fmt.Errorf("%w: GET /gateway answered an unusable foreign address: %w", ErrRefusedGateway, err)
 		}
 	}
 	return info.URL, nil

@@ -72,6 +72,10 @@ type Upload struct {
 	AllowedMentions *AllowedMentions
 	ParentID        string
 	ReplyToID       string
+	// LifetimeSeconds makes the server delete the message that long after it
+	// is stored, as on MessageCreate: 60 to 2592000 and at most the
+	// community's ceiling. 0 sends none.
+	LifetimeSeconds int
 }
 
 // Command is a registered slash command.
@@ -243,6 +247,9 @@ func (u Upload) multipart() ([]byte, string, error) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	fields := map[string]string{"content": u.Content, "parent_id": u.ParentID, "reply_to_id": u.ReplyToID}
+	if u.LifetimeSeconds > 0 {
+		fields["lifetime_seconds"] = strconv.Itoa(u.LifetimeSeconds)
+	}
 	if u.AllowedMentions != nil {
 		b, err := json.Marshal(u.AllowedMentions)
 		if err != nil {

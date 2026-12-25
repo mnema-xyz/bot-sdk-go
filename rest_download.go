@@ -16,8 +16,9 @@ type DownloadOptions struct {
 	// announces a larger Content-Length, else while reading. 0 means no
 	// limit.
 	MaxBytes int64
-	// Timeout ends the request, reading the body included. 0 leaves it to
-	// the context and the HTTP client.
+	// Timeout ends the request, reading the body included. It replaces
+	// HTTPClient.Timeout for this call, so a download can run longer than
+	// ordinary REST calls. 0 leaves it to the context and the HTTP client.
 	Timeout time.Duration
 }
 
@@ -58,7 +59,7 @@ func (r *REST) DownloadAttachment(ctx context.Context, id string, opts DownloadO
 	if opts.Timeout > 0 {
 		ctx, cancel = context.WithTimeout(ctx, opts.Timeout)
 	}
-	res, err := r.download(ctx, path)
+	res, err := r.download(ctx, path, opts.Timeout > 0)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -81,39 +82,72 @@ func (r *REST) DownloadAttachment(ctx context.Context, id string, opts DownloadO
 }
 
 // download sends GET path without following redirects and returns a 2xx
-// answer with its body open; other answers become errors.
-func (r *REST) download(ctx context.Context, path string) (*http.Response, error) {
-	hc := *r.http
-	hc.CheckRedirect = refuseRedirect
+// answer with its body open; other answers become errors. clearTimeout
+// drops the copied client's Timeout so ctx (DownloadOptions.Timeout) is the
+// only deadline: Client.Timeout would otherwise cut the body short.
+func (r *REST) download(ctx context.Context, path string, clearTimeout bool) (*http.Response, error) {
+	hc := downloadClient(r.http, clearTimeout)
 	key := bucketKey(http.MethodGet, path)
 	for attempt := 0; ; attempt++ {
-		if err := r.limits.acquire(ctx, key); err != nil {
-			return nil, err
+		res, retry, err := r.downloadAttempt(ctx, &hc, key, path, attempt)
+		if retry {
+			continue
 		}
-		hr, err := http.NewRequestWithContext(ctx, http.MethodGet, r.baseURL+BasePath+path, nil)
-		if err != nil {
-			return nil, fmt.Errorf("mnema: build request: %w", err)
-		}
-		hr.Header.Set("Authorization", "Bot "+r.token)
-		hr.Header.Set("User-Agent", userAgent())
-		res, err := hc.Do(hr)
-		if err != nil {
-			return nil, r.requestError("", request{method: http.MethodGet, path: path}, err)
-		}
-		if res.StatusCode >= 200 && res.StatusCode <= 299 {
-			return res, nil
-		}
-		body, _ := io.ReadAll(io.LimitReader(res.Body, maxResponseBytes))
-		_ = res.Body.Close()
-		if res.StatusCode != http.StatusTooManyRequests {
-			return nil, parseError(res.StatusCode, body)
-		}
-		rl := parseRateLimit(res.Header, body)
-		if rl.RetryAfter > MaxRetryAfter || attempt >= r.maxRetries {
-			return nil, rl
-		}
-		r.limits.pause(key, rl.Global, rl.RetryAfter+retryJitter())
+		return res, err
 	}
+}
+
+// downloadClient is a copy that never follows redirects. clearTimeout drops
+// Timeout so the caller's context is the only deadline.
+func downloadClient(src *http.Client, clearTimeout bool) http.Client {
+	hc := *src
+	hc.CheckRedirect = refuseRedirect
+	if clearTimeout {
+		hc.Timeout = 0
+	}
+	return hc
+}
+
+// downloadAttempt does one GET. retry is true only for a 429 this call will send again.
+func (r *REST) downloadAttempt(ctx context.Context, hc *http.Client, key, path string, attempt int) (res *http.Response, retry bool, err error) {
+	if err = r.limits.acquire(ctx, key); err != nil {
+		return nil, false, err
+	}
+	hr, err := http.NewRequestWithContext(ctx, http.MethodGet, r.baseURL+BasePath+path, nil)
+	if err != nil {
+		return nil, false, fmt.Errorf("mnema: build request: %w", err)
+	}
+	hr.Header.Set("Authorization", "Bot "+r.token)
+	hr.Header.Set("User-Agent", userAgent())
+	res, err = hc.Do(hr)
+	if err != nil {
+		return nil, false, r.requestError("", request{method: http.MethodGet, path: path}, err)
+	}
+	if res.StatusCode >= 200 && res.StatusCode <= 299 {
+		return res, false, nil
+	}
+	err = r.finishLimitedDownload(key, res, attempt)
+	return nil, err == nil, err
+}
+
+// finishLimitedDownload reads and closes a non-2xx body. A 429 within the cap
+// pauses the bucket, even on the last try, and returns nil when another try
+// remains. A longer wait is not stored, as in REST.do.
+func (r *REST) finishLimitedDownload(key string, res *http.Response, attempt int) error {
+	body, _ := io.ReadAll(io.LimitReader(res.Body, maxResponseBytes))
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusTooManyRequests {
+		return parseError(res.StatusCode, body)
+	}
+	rl := parseRateLimit(res.Header, body)
+	if rl.RetryAfter > MaxRetryAfter {
+		return rl
+	}
+	r.limits.pause(key, rl.Global, rl.RetryAfter+retryJitter())
+	if attempt >= r.maxRetries {
+		return rl
+	}
+	return nil
 }
 
 func dispositionFilename(v string) string {
