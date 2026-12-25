@@ -75,6 +75,20 @@ func (p Presence) wire() presenceWire {
 	return w
 }
 
+// clonePresence copies p and its activity, so a caller who keeps the
+// original pointers and changes them does not race the gateway.
+func clonePresence(p *Presence) *Presence {
+	if p == nil {
+		return nil
+	}
+	c := *p
+	if p.Activity != nil {
+		a := *p.Activity
+		c.Activity = &a
+	}
+	return &c
+}
+
 // SetPresence sets the bot's status and activity (gateway op 3). While no
 // connection is live it is kept and sent with the next IDENTIFY or after the
 // next RESUME. The server applies at most 5 updates per 60 seconds and drops
@@ -84,7 +98,7 @@ func (c *Client) SetPresence(ctx context.Context, p Presence) error {
 		return err
 	}
 	c.mu.Lock()
-	c.presence = &p
+	c.presence = clonePresence(&p)
 	cn := c.conn
 	c.mu.Unlock()
 	if cn == nil {

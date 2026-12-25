@@ -110,7 +110,7 @@ func New(o Options) (*Client, error) {
 	tok := o.Token
 	o.Token = ""
 	return &Client{
-		REST: rest, opts: o, token: func() string { return tok }, logger: loggerOr(o.Logger), presence: o.Presence,
+		REST: rest, opts: o, token: func() string { return tok }, logger: loggerOr(o.Logger), presence: clonePresence(o.Presence),
 		minBackoff: time.Second, maxBackoff: 60 * time.Second, rateLimitedBackoff: 30 * time.Second,
 		helloTimeout: 30 * time.Second, minHeartbeat: minHeartbeatInterval,
 	}, nil
