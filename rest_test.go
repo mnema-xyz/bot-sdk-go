@@ -283,6 +283,29 @@ func TestUploadSendsAMultipartForm(t *testing.T) {
 	}
 }
 
+func TestUploadSendsLifetimeSeconds(t *testing.T) {
+	r, _ := restServer(t, func(w http.ResponseWriter, r *http.Request, n int) {
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			w.WriteHeader(400)
+			return
+		}
+		got := r.FormValue("lifetime_seconds")
+		if n == 2 && got != "" {
+			w.WriteHeader(400)
+			return
+		}
+		writeJSON(w, 201, Message{ID: got})
+	})
+	m, err := r.Upload(context.Background(), "c", Upload{Name: "a.txt", Reader: strings.NewReader("data"), LifetimeSeconds: 3600})
+	if err != nil || m.ID != "3600" {
+		t.Fatalf("Upload = %+v, %v", m, err)
+	}
+	m, err = r.Upload(context.Background(), "c", Upload{Name: "a.txt", Reader: strings.NewReader("data")})
+	if err != nil || m.ID != "" {
+		t.Fatalf("Upload without a lifetime = %+v, %v", m, err)
+	}
+}
+
 func TestInvalidComponentsAreRefusedBeforeTheRequest(t *testing.T) {
 	r, reqs := restServer(t, func(w http.ResponseWriter, _ *http.Request, _ int) { w.WriteHeader(500) })
 	_, err := r.CreateMessage(context.Background(), "c", MessageCreate{Components: []Component{PrimaryButton("x", "y").Component()}})

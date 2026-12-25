@@ -180,7 +180,7 @@ sets the starting one. The server applies at most 5 updates a minute.
 `Me`, `Gateway`, `Channels`, `Messages(ctx, ch, mnema.MessageQuery{Limit, Before, After, Around})`,
 `Message`, `CreateMessage(ctx, ch, mnema.MessageCreate{Content, Embeds, Components, AllowedMentions, MessageReference, ParentID, LifetimeSeconds})`,
 `EditMessage(ctx, ch, id, mnema.MessageEdit{Content, Components})`, `DeleteMessage`,
-`AddReaction`, `RemoveReaction`, `Upload(ctx, ch, mnema.Upload{Name, Reader, Content, ...})`,
+`AddReaction`, `RemoveReaction`, `Upload(ctx, ch, mnema.Upload{Name, Reader, Content, LifetimeSeconds, ...})`,
 `DownloadAttachment(ctx, id, mnema.DownloadOptions{MaxBytes, Timeout})`,
 `Members`, `Member`, `Commands`, `SetCommands`, `CreateCommand`, `DeleteCommand`.
 Ids are UUID strings. Optional fields of edits are pointers: `mnema.Ptr("text")`;
