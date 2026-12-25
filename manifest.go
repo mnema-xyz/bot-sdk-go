@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -18,7 +19,8 @@ type Manifest struct {
 	Name string `json:"name"`
 	// Description is up to 200 characters.
 	Description string `json:"description,omitempty"`
-	// Homepage is an https URL of up to 512 characters.
+	// Homepage is an https URL of up to 512 characters, with a host and no
+	// credentials. Surrounding space is ignored, as the server ignores it.
 	Homepage string `json:"homepage,omitempty"`
 	// Avatar is a data: URL of a PNG, JPEG or WebP image of at most 256 KB.
 	Avatar string `json:"avatar,omitempty"`
@@ -56,7 +58,7 @@ func (m Manifest) Validate() error {
 	if runes(m.Description) > 200 {
 		return badManifest("description must be at most 200 characters")
 	}
-	if m.Homepage != "" && (!strings.HasPrefix(m.Homepage, "https://") || len(m.Homepage) > 512) {
+	if !validHomepage(m.Homepage) {
 		return badManifest("homepage must be an https URL of at most 512 characters")
 	}
 	if m.Avatar != "" && !avatarPattern.MatchString(m.Avatar) {
@@ -80,13 +82,33 @@ func checkNames(kind string, list []string, known map[string]bool) error {
 	return nil
 }
 
+func validHomepage(s string) bool {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return true
+	}
+	if len(s) > 512 || strings.ContainsAny(s, " \t\r\n") {
+		return false
+	}
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil
+}
+
 func validateCommands(cmds []CommandInput) error {
 	if len(cmds) > 50 {
 		return badManifest("at most 50 commands")
 	}
+	seen := map[string]bool{}
 	for _, c := range cmds {
 		if !commandNamePattern.MatchString(c.Name) {
 			return badManifest("command name %q must be 1 to 32 lowercase letters, digits, - or _", c.Name)
+		}
+		if seen[c.Name] {
+			return badManifest("command name %q is used twice", c.Name)
+		}
+		seen[c.Name] = true
+		if n := runes(strings.TrimSpace(c.Description)); n < 1 || n > 100 {
+			return badManifest("command %q needs a description of 1 to 100 characters", c.Name)
 		}
 		if len(c.Options) > 10 {
 			return badManifest("command %q has more than 10 options", c.Name)

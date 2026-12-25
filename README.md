@@ -327,7 +327,8 @@ Builders: `ActionRow`, `Button{...}` and `PrimaryButton`, `SecondaryButton`,
 `Validate()` on each builder, `mnema.ValidateComponents(rows)` and
 `Modal.Validate()` check the documented limits (5 rows, 25 components, 5
 buttons or one select per row, `custom_id` 1 to 100 characters and unique,
-labels, options, placeholders, min/max values, text input lengths); the SDK
+labels, options, placeholders, min and max values within the option count,
+max values at least the number of default options, text input lengths); the SDK
 runs them before every request that carries components or a modal, and the
 errors wrap `mnema.ErrInvalidComponent`. The full rules are in
 [Message components](https://github.com/mnema-xyz/talk/blob/main/doc/bots.md#message-components) and
@@ -373,8 +374,9 @@ link, err := mnema.AddBotLink("https://talk.example.org", mnema.Manifest{
 // https://talk.example.org/admin/bots/add#manifest=<base64url JSON>
 ```
 
-The manifest is validated first (name, description, https homepage, avatar
-data URL, intent and permission names, commands) and travels in the URL
+The manifest is validated first (name, description, an https homepage with a
+host and no credentials, avatar data URL, intent and permission names,
+commands with a description and a unique name) and travels in the URL
 fragment, which the browser never sends to the server.
 
 ## Versioning and support

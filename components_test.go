@@ -118,6 +118,40 @@ func TestModalLimitsAreEnforced(t *testing.T) {
 	}
 }
 
+func TestValidatorsRefuseWhatTheServerRefuses(t *testing.T) {
+	two := []SelectOption{{Label: "a", Value: "a", Default: true}, {Label: "b", Value: "b", Default: true}}
+	if err := ValidateComponents([]Component{ActionRow(StringSelect{CustomID: "s", Options: two, MaxValues: Ptr(1)})}); !errors.Is(err, ErrInvalidComponent) {
+		t.Fatalf("too many defaults: %v", err)
+	}
+	if err := ValidateComponents([]Component{ActionRow(StringSelect{CustomID: "s", Options: two[:1], MinValues: Ptr(2), MaxValues: Ptr(2)})}); !errors.Is(err, ErrInvalidComponent) {
+		t.Fatalf("min_values above the option count: %v", err)
+	}
+	if err := ValidateComponents([]Component{ActionRow(StringSelect{CustomID: "s", Options: two[:1], MaxValues: Ptr(2)})}); !errors.Is(err, ErrInvalidComponent) {
+		t.Fatalf("max_values above the option count: %v", err)
+	}
+	if err := NewModal("m", "T", TextInput{CustomID: "a", Label: "L", MaxLength: Ptr(2), Value: "abcd"}).Validate(); !errors.Is(err, ErrInvalidComponent) {
+		t.Fatalf("value over max_length: %v", err)
+	}
+	for _, home := range []string{"https://", "https://u:p@example.org"} {
+		if err := (Manifest{ManifestVersion: 1, Name: "a", Homepage: home}).Validate(); !errors.Is(err, ErrInvalidManifest) {
+			t.Errorf("homepage %q: %v", home, err)
+		}
+	}
+	if err := (Manifest{ManifestVersion: 1, Name: "a", Homepage: " https://example.org/mnemo "}).Validate(); err != nil {
+		t.Fatalf("homepage the server trims: %v", err)
+	}
+	for _, desc := range []string{"", "   "} {
+		m := Manifest{ManifestVersion: 1, Name: "a", Commands: []CommandInput{{Name: "ask", Description: desc}}}
+		if err := m.Validate(); !errors.Is(err, ErrInvalidManifest) {
+			t.Fatalf("description %q: %v", desc, err)
+		}
+	}
+	dup := Manifest{ManifestVersion: 1, Name: "a", Commands: []CommandInput{{Name: "ask", Description: "One"}, {Name: "ask", Description: "Two"}}}
+	if err := dup.Validate(); !errors.Is(err, ErrInvalidManifest) {
+		t.Fatalf("duplicate command: %v", err)
+	}
+}
+
 func TestAddBotLinkPutsTheManifestInTheFragment(t *testing.T) {
 	m := Manifest{Name: "Mnemo", Description: "Answers questions.", Homepage: "https://example.org/mnemo",
 		Intents: (IntentGuilds | IntentGuildMessages).Names(), Permissions: []string{"view_channel", "send_messages"},

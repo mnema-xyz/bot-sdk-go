@@ -14,6 +14,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 - A `Retry-After` HTTP date is honored. A number of seconds, and `retry_after` in the body, still win as before.
 - A download's last `429` pauses its bucket, as other REST calls already did, so later calls wait instead of repeating the request. A wait over `MaxRetryAfter` is still not stored.
 - `New` and `NewREST` refuse a token that contains whitespace or a control character. Such a token cannot be an `Authorization` header, and `Run` would otherwise retry that failure until the context ends.
+- Component, modal and manifest checks now refuse what the server refuses: a string select whose `min_values` or `max_values` exceeds its options, more default options than `max_values`, a text input value longer than its `max_length`, a homepage without a host or with credentials, a command without a description, and a command name used twice.
 
 ## 0.6.2 (2026-12-18)
 
