@@ -131,6 +131,8 @@ mnema.New(mnema.Options{
 - `MaxRetries`: bounds how often a request answered with 429 is retried (0 means 3,
   a negative value none).
 - `GatewayURL`: overrides the gateway address returned by `GET /gateway`.
+- `AllowForeignGateway`: dial a `GET /gateway` address that is not the host and port of `BaseURL`. Off by default, because that upgrade carries the bot token.
+- `AllowInsecure`: allow an `http://` `BaseURL` or a `ws://` gateway address for a host that is not loopback. The bot token and every message then travel in clear text. A loopback host does not need it.
 - `HandlerConcurrency`: bounds concurrent dispatch handler goroutines (0 means 64).
 
 ## Handlers
