@@ -5,6 +5,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 
 ## Unreleased
 
+- A `GET /gateway` address this client will not dial ends `Run` with `ErrRefusedGateway`. A 5xx answer or a network error is still retried.
 - An activity name or state is sent as at most 64 characters, which is what the server keeps. A gateway frame that is still larger than 4096 bytes ends `Run` with `ErrFrameTooLarge` instead of reconnecting with the same payload.
 - `Run` returns as soon as its context ends while the gateway has accepted the socket and not yet sent HELLO, instead of waiting out the 30 second hello timeout.
 - `DownloadOptions.Timeout`, when set, is the deadline for the whole download and replaces `HTTPClient.Timeout` for that call.

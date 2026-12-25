@@ -72,8 +72,9 @@ type outcome struct {
 // resuming a session this call already closed. Reconnects wait with
 // exponential backoff and jitter between 1 and 60 seconds, longer after
 // 4008. GET /gateway answering 401 or 403 is returned as a *RESTError.
-// An outgoing frame still above 4096 bytes is returned as ErrFrameTooLarge.
-// Run waits for running handlers before it returns.
+// An address this client will not dial is returned as an error wrapping
+// ErrRefusedGateway. An outgoing frame still above 4096 bytes is returned
+// as ErrFrameTooLarge. Run waits for running handlers before it returns.
 func (c *Client) Run(ctx context.Context) error {
 	if !c.running.CompareAndSwap(false, true) {
 		return ErrAlreadyRunning
@@ -137,8 +138,7 @@ func newSessionAfter(code int) bool {
 func (c *Client) connectOnce(ctx context.Context, d *dispatcher) outcome {
 	u, err := c.dialURL(ctx)
 	if err != nil {
-		var re *RESTError
-		if errors.As(err, &re) && (re.Status == http.StatusUnauthorized || re.Status == http.StatusForbidden) {
+		if gatewayLookupStopsRun(err) {
 			return outcome{fatal: err}
 		}
 		return outcome{err: err}
@@ -168,6 +168,16 @@ func (c *Client) connectOnce(ctx context.Context, d *dispatcher) outcome {
 	return out
 }
 
+// gatewayLookupStopsRun reports a GET /gateway failure Run must not retry.
+// A 5xx or a network error stays retryable.
+func gatewayLookupStopsRun(err error) bool {
+	var re *RESTError
+	if errors.As(err, &re) && (re.Status == http.StatusUnauthorized || re.Status == http.StatusForbidden) {
+		return true
+	}
+	return errors.Is(err, ErrRefusedGateway)
+}
+
 // dialURL is the address of the next connection: the resume address of a
 // live session, the configured GatewayURL, or what GET /gateway answers.
 func (c *Client) dialURL(ctx context.Context) (string, error) {
@@ -186,12 +196,12 @@ func (c *Client) dialURL(ctx context.Context) (string, error) {
 	}
 	if !gatewayOnConfiguredServer(info.URL, c.REST.baseURL) {
 		if !c.opts.AllowForeignGateway {
-			return "", fmt.Errorf("mnema: GET /gateway answered an address outside the configured BaseURL; set Options.AllowForeignGateway to dial it")
+			return "", fmt.Errorf("%w: GET /gateway answered an address outside the configured BaseURL; set Options.AllowForeignGateway to dial it", ErrRefusedGateway)
 		}
 		// The opt-in allows another host, not another security level: the
 		// address needs a host, ws or wss, and wss unless AllowInsecure.
 		if err := checkGatewayURL(info.URL, c.opts.AllowInsecure); err != nil {
-			return "", fmt.Errorf("mnema: GET /gateway answered an unusable foreign address: %w", err)
+			return "", fmt.Errorf("%w: GET /gateway answered an unusable foreign address: %w", ErrRefusedGateway, err)
 		}
 	}
 	return info.URL, nil

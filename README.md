@@ -133,7 +133,7 @@ mnema.New(mnema.Options{
 - `MaxRetries`: bounds how often a request answered with 429 is retried (0 means 3,
   a negative value none).
 - `GatewayURL`: overrides the gateway address returned by `GET /gateway`.
-- `AllowForeignGateway`: dial a `GET /gateway` address that is not the host and port of `BaseURL`. Off by default, because that upgrade carries the bot token.
+- `AllowForeignGateway`: dial a `GET /gateway` address that is not the host and port of `BaseURL`. Off by default, because that upgrade carries the bot token. An address this client will not dial ends `Run` with `ErrRefusedGateway` instead of retrying.
 - `AllowInsecure`: allow an `http://` `BaseURL` or a `ws://` gateway address for a host that is not loopback. The bot token and every message then travel in clear text. A loopback host does not need it.
 - `HandlerConcurrency`: bounds concurrent dispatch handler goroutines (0 means 64).
 
@@ -367,8 +367,10 @@ instead of reconnecting with the same payload.
 `Run` returns `nil` when the context ends, a `*mnema.CloseError` on the fatal
 close codes `4004` (bad or revoked token, disabled or banned bot), `4013` and
 `4014` (intents), `mnema.ErrFrameTooLarge` when an outgoing frame is still
-above 4096 bytes, and a `*mnema.RESTError` when `GET /gateway` answers 401 or
-403.
+above 4096 bytes, an error wrapping `mnema.ErrRefusedGateway` when
+`GET /gateway` answers an address this client will not dial, and a
+`*mnema.RESTError` when that call answers 401 or 403. A 5xx or a network
+error from `GET /gateway` is retried.
 
 ## The add link
 

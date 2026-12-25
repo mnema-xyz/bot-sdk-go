@@ -97,3 +97,9 @@ var ErrAlreadyRunning = errors.New("mnema: the client is already running")
 
 // ErrFrameTooLarge is returned for an outgoing gateway frame above 4096 bytes.
 var ErrFrameTooLarge = errors.New("mnema: gateway frame larger than 4096 bytes")
+
+// ErrRefusedGateway is returned by Run when GET /gateway answers an address
+// this client will not dial: another host while AllowForeignGateway is off,
+// or a foreign address that fails the same scheme rules as GatewayURL.
+// A 5xx or a network error is not this error, and Run retries it.
+var ErrRefusedGateway = errors.New("mnema: refused gateway address")
