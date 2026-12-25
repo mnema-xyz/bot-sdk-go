@@ -34,8 +34,9 @@ type Presence struct {
 }
 
 // Activity is what the bot is doing ("Playing chess"). A custom activity
-// (type 4) shows State, or Name when State is empty. The server cuts the
-// text to 64 characters.
+// (type 4) shows State, or Name when State is empty. The SDK sends at most
+// 64 characters of Name and of State, which is what the server keeps. The
+// presence stored on the client stays as it was set.
 type Activity struct {
 	Name  string       `json:"name"`
 	Type  ActivityType `json:"type"`
@@ -67,12 +68,32 @@ type presenceWire struct {
 	Activities []Activity `json:"activities"`
 }
 
+// maxActivityRunes is the activity text Talk keeps (MaxActivityLen).
+const maxActivityRunes = 64
+
 func (p Presence) wire() presenceWire {
 	w := presenceWire{Status: p.Status, Activities: []Activity{}}
-	if p.Activity != nil {
-		w.Activities = append(w.Activities, *p.Activity)
+	if p.Activity == nil {
+		return w
 	}
+	a := *p.Activity
+	a.Name = cutRunes(a.Name, maxActivityRunes)
+	a.State = cutRunes(a.State, maxActivityRunes)
+	w.Activities = append(w.Activities, a)
 	return w
+}
+
+// cutRunes returns the first n runes of s. A shorter string is unchanged,
+// and the cut never falls in the middle of a character.
+func cutRunes(s string, n int) string {
+	i := 0
+	for k := range s {
+		if i == n {
+			return s[:k]
+		}
+		i++
+	}
+	return s
 }
 
 // clonePresence copies p and its activity, so a caller who keeps the

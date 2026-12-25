@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -348,6 +349,33 @@ func TestSetPresenceDuringResumeWaitsUntilIdentify(t *testing.T) {
 	}
 	if body.Presence == nil || body.Presence.Status != StatusDND {
 		t.Fatalf("identify presence = %+v, want dnd", body.Presence)
+	}
+}
+
+func TestALongActivityStillIdentifies(t *testing.T) {
+	g := newFakeGateway(t, 60000)
+	long := strings.Repeat("x", 4000)
+	c := g.client(t, Options{Intents: IntentGuilds, Presence: &Presence{Status: StatusOnline, Activity: &Activity{Name: long, Type: ActivityPlaying}}})
+	runClient(t, c)
+	f := g.next(t).expect(t, opIdentify)
+	var body struct {
+		Presence *presenceWire `json:"presence"`
+	}
+	if err := json.Unmarshal(f.D, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Presence == nil || len(body.Presence.Activities) != 1 || body.Presence.Activities[0].Name != strings.Repeat("x", 64) {
+		t.Fatalf("identify presence = %+v", body.Presence)
+	}
+	if got := c.currentPresence().Activity.Name; got != long {
+		t.Fatalf("stored name has length %d", len(got))
+	}
+}
+
+func TestAFrameTooLargeEndsRun(t *testing.T) {
+	out := (&conn{}).outcome(ErrFrameTooLarge)
+	if !errors.Is(out.fatal, ErrFrameTooLarge) {
+		t.Fatalf("fatal = %v", out.fatal)
 	}
 }
 

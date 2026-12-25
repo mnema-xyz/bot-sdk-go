@@ -110,6 +110,12 @@ func (cn *conn) outcome(err error) outcome {
 	// A connection the client closed because its server flooded it is no
 	// healthy one: the backoff grows instead of starting over.
 	out := outcome{err: err, healthy: cn.healthy.Load() && !errors.Is(err, errUnshedOverflow)}
+	// The same payload would fail again on the next connection. Run stops
+	// instead of reconnecting with it. Activity text is already cut to what
+	// the server keeps, so this is a frame that cannot be made smaller here.
+	if errors.Is(err, ErrFrameTooLarge) {
+		out.fatal = err
+	}
 	var ce *websocket.CloseError
 	switch {
 	case cn.abortCode.Load() != 0:

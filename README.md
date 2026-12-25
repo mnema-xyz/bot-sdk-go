@@ -117,7 +117,9 @@ mnema.New(mnema.Options{
 - `Intents`: bitwise OR of `IntentGuilds` (1), `IntentGuildMembers` (2),
   `IntentGuildMessages` (512), `IntentGuildMessageReactions` (1024). Interactions
   need none. Asking for more than the admin allowed closes with `4014`.
-- `Presence`: initial status and activity sent in IDENTIFY. Activity types are
+- `Presence`: initial status and activity sent in IDENTIFY. The activity name
+  and state are sent as at most 64 characters, which is what the server keeps.
+  Activity types are
   `ActivityPlaying` (0), `ActivityListening` (2), `ActivityWatching` (3),
   `ActivityCustom` (4), `ActivityCompeting` (5).
 - `Logger`: `*slog.Logger`, nil defaults to `slog.Default()`.
@@ -358,12 +360,14 @@ again on the same connection, and after `4000`, `4003` or `4005` it starts a
 new session. The session is cleared when `Run` returns, so the next `Run`
 identifies instead of resuming a session this call already closed. Reconnects
 wait with exponential backoff and jitter from 1 to 60 seconds (at least 30
-seconds after `4008`). Outgoing frames stay within 4096 bytes
-(`mnema.ErrFrameTooLarge`) and 120 a minute.
+seconds after `4008`). Outgoing frames stay within 4096 bytes and 120 a
+minute. A frame that is still larger ends `Run` with `mnema.ErrFrameTooLarge`
+instead of reconnecting with the same payload.
 
 `Run` returns `nil` when the context ends, a `*mnema.CloseError` on the fatal
 close codes `4004` (bad or revoked token, disabled or banned bot), `4013` and
-`4014` (intents), and a `*mnema.RESTError` when `GET /gateway` answers 401 or
+`4014` (intents), `mnema.ErrFrameTooLarge` when an outgoing frame is still
+above 4096 bytes, and a `*mnema.RESTError` when `GET /gateway` answers 401 or
 403.
 
 ## The add link
