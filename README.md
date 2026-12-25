@@ -113,7 +113,7 @@ mnema.New(mnema.Options{
 ```
 
 - `BaseURL`: the server address, e.g. `https://talk.example.org`.
-- `Token`: the bot token (`mnb_...`). Whitespace or a control character is refused.
+- `Token`: the bot token (`mnb_...`). Space, tab and newlines around it are removed. A character that cannot be sent in an `Authorization` header is refused, and that error does not contain the token.
 - `Intents`: bitwise OR of `IntentGuilds` (1), `IntentGuildMembers` (2),
   `IntentGuildMessages` (512), `IntentGuildMessageReactions` (1024). Interactions
   need none. Asking for more than the admin allowed closes with `4014`.

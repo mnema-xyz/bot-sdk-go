@@ -20,9 +20,10 @@ const defaultHandlerConcurrency = 64
 type Options struct {
 	// BaseURL is the server's address, e.g. https://talk.example.org.
 	BaseURL string
-	// Token is the bot token (mnb_...). Whitespace or a control character is
-	// refused: it cannot be an Authorization header, and Run would otherwise
-	// retry the failure forever.
+	// Token is the bot token (mnb_...). Space, tab and newlines around it are
+	// removed, which is what an environment file leaves and what the server
+	// trims from the Authorization header. A character that cannot be sent
+	// in that header is refused. The error does not contain the token.
 	Token string
 	// Intents are the event classes the gateway session asks for.
 	Intents Intents
@@ -110,7 +111,7 @@ func New(o Options) (*Client, error) {
 	if o.HandlerConcurrency <= 0 {
 		o.HandlerConcurrency = defaultHandlerConcurrency
 	}
-	tok := o.Token
+	tok := rest.token
 	o.Token = ""
 	return &Client{
 		REST: rest, opts: o, token: func() string { return tok }, logger: loggerOr(o.Logger), presence: clonePresence(o.Presence),

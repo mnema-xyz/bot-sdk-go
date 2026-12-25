@@ -338,13 +338,23 @@ func TestNewRESTRefusesABadBaseURLOrAMissingToken(t *testing.T) {
 	if _, err := NewREST(Options{BaseURL: "https://talk.example.org"}); err == nil {
 		t.Error("a missing token was accepted")
 	}
-	for _, tok := range []string{"mnb_abc\n", "mnb_abc\r\n", "mnb abc", " mnb_abc", "mnb_abc\t", "mnb_ä"} {
-		if _, err := NewREST(Options{BaseURL: "https://talk.example.org", Token: tok}); err == nil {
-			t.Errorf("NewREST accepted token %q", tok)
+	for _, tok := range []string{"mnb_secret\x00", "mnb_a\nb", "mnb_a\x7f", " \t\n"} {
+		_, err := NewREST(Options{BaseURL: "https://talk.example.org", Token: tok})
+		if err == nil || strings.Contains(err.Error(), "mnb_") || strings.Contains(err.Error(), "secret") {
+			t.Errorf("token with a character that cannot be sent: err = %v", err)
 		}
 	}
-	if _, err := NewREST(Options{BaseURL: "https://talk.example.org", Token: "mnb_abc-._~+/="}); err != nil {
-		t.Errorf("a printable token was refused: %v", err)
+	for _, tok := range []string{"mnb_abc\n", " mnb_abc", "mnb_abc\t", "mnb_abc\r\n", "mnb_abc\u00a0", "\tmnb_abc\n"} {
+		c, err := New(Options{BaseURL: "https://talk.example.org", Token: tok})
+		if err != nil || c.token() != "mnb_abc" || c.REST.token != "mnb_abc" {
+			t.Errorf("token with space around it was not trimmed: %v", err)
+		}
+	}
+	for _, tok := range []string{"mnb abc", "mnb_ä", "mnb_abc-._~+/="} {
+		r, err := NewREST(Options{BaseURL: "https://talk.example.org", Token: tok})
+		if err != nil || r.token != tok {
+			t.Errorf("a token net/http can send was refused: %v", err)
+		}
 	}
 }
 

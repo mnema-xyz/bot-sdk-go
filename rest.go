@@ -50,11 +50,16 @@ func NewREST(o Options) (*REST, error) {
 	if u.Scheme == "http" && !o.AllowInsecure && !isLoopbackHost(u.Hostname()) {
 		return nil, fmt.Errorf("mnema: BaseURL %q is not https; set Options.AllowInsecure to send the token in clear text", o.BaseURL)
 	}
+	// An environment file often leaves a newline, and the server trims the
+	// Authorization header the same way. IDENTIFY does not, so both copies
+	// are the trimmed token. Only a character net/http will not send is an
+	// error, and the error does not repeat the token.
+	o.Token = strings.TrimSpace(o.Token)
 	if o.Token == "" {
 		return nil, errors.New("mnema: Token is required")
 	}
-	if strings.ContainsFunc(o.Token, func(r rune) bool { return r <= 0x20 || r >= 0x7f }) {
-		return nil, errors.New("mnema: Token must not contain whitespace or control characters")
+	if tokenCannotBeSent(o.Token) {
+		return nil, errors.New("mnema: Token contains a character that cannot be sent in an Authorization header")
 	}
 	hc := o.HTTPClient
 	if hc == nil {
@@ -71,6 +76,19 @@ func NewREST(o Options) (*REST, error) {
 		retries = 0
 	}
 	return &REST{baseURL: base, token: o.Token, http: hc, limits: newLimiter(), maxRetries: retries, logger: loggerOr(o.Logger)}, nil
+}
+
+// tokenCannotBeSent reports whether s holds a byte net/http refuses in a
+// header value: a control character other than tab, or DEL. Space, tab and
+// non-ASCII can be sent; TrimSpace has already removed space around s.
+func tokenCannotBeSent(s string) bool {
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if (b < ' ' && b != '\t') || b == 0x7f {
+			return true
+		}
+	}
+	return false
 }
 
 // isLoopbackHost reports whether host is localhost or a loopback address.
