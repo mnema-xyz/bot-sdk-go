@@ -6,6 +6,7 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 ## Unreleased
 
 - `Run` returns as soon as its context ends while the gateway has accepted the socket and not yet sent HELLO, instead of waiting out the 30 second hello timeout.
+- `DownloadOptions.Timeout`, when set, is the deadline for the whole download and replaces `HTTPClient.Timeout` for that call.
 
 ## 0.6.2 (2026-12-18)
 

@@ -16,8 +16,9 @@ type DownloadOptions struct {
 	// announces a larger Content-Length, else while reading. 0 means no
 	// limit.
 	MaxBytes int64
-	// Timeout ends the request, reading the body included. 0 leaves it to
-	// the context and the HTTP client.
+	// Timeout ends the request, reading the body included. It replaces
+	// HTTPClient.Timeout for this call, so a download can run longer than
+	// ordinary REST calls. 0 leaves it to the context and the HTTP client.
 	Timeout time.Duration
 }
 
@@ -58,7 +59,7 @@ func (r *REST) DownloadAttachment(ctx context.Context, id string, opts DownloadO
 	if opts.Timeout > 0 {
 		ctx, cancel = context.WithTimeout(ctx, opts.Timeout)
 	}
-	res, err := r.download(ctx, path)
+	res, err := r.download(ctx, path, opts.Timeout > 0)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -81,10 +82,15 @@ func (r *REST) DownloadAttachment(ctx context.Context, id string, opts DownloadO
 }
 
 // download sends GET path without following redirects and returns a 2xx
-// answer with its body open; other answers become errors.
-func (r *REST) download(ctx context.Context, path string) (*http.Response, error) {
+// answer with its body open; other answers become errors. clearTimeout
+// drops the copied client's Timeout so ctx (DownloadOptions.Timeout) is the
+// only deadline: Client.Timeout would otherwise cut the body short.
+func (r *REST) download(ctx context.Context, path string, clearTimeout bool) (*http.Response, error) {
 	hc := *r.http
 	hc.CheckRedirect = refuseRedirect
+	if clearTimeout {
+		hc.Timeout = 0
+	}
 	key := bucketKey(http.MethodGet, path)
 	for attempt := 0; ; attempt++ {
 		if err := r.limits.acquire(ctx, key); err != nil {

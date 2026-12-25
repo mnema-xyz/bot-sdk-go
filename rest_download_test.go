@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -141,6 +142,31 @@ func TestOtherRoutesAnswerErrNotFoundForA404(t *testing.T) {
 	}
 	if errors.Is(&RESTError{Status: 403}, ErrNotFound) {
 		t.Fatal("a 403 matches ErrNotFound")
+	}
+}
+
+func TestDownloadTimeoutOutlastsTheHTTPClientTimeout(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("part1part2"))
+	}))
+	t.Cleanup(srv.Close)
+	r, err := NewREST(Options{BaseURL: srv.URL, Token: testToken, HTTPClient: &http.Client{Timeout: time.Nanosecond}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := r.DownloadAttachment(context.Background(), "a1", DownloadOptions{Timeout: 5 * time.Second})
+	if err != nil {
+		t.Fatalf("DownloadAttachment: %v", err)
+	}
+	defer func() { _ = d.Body.Close() }()
+	b, err := io.ReadAll(d.Body)
+	if err != nil || string(b) != "part1part2" {
+		t.Fatalf("body = %q, err = %v", b, err)
+	}
+	// 0 still leaves the deadline to the HTTP client.
+	if _, err := r.DownloadAttachment(context.Background(), "a1", DownloadOptions{}); err == nil {
+		t.Fatal("DownloadOptions.Timeout 0 ignored the HTTP client's timeout")
 	}
 }
 

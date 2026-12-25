@@ -217,8 +217,11 @@ data, err := io.ReadAll(d.Body) // a *mnema.MaxBytesError past MaxBytes
 `d.ContentType`, `d.Filename` (from `Content-Disposition`) and `d.Size` (the
 `Content-Length`, `-1` when unknown) describe the file. With `MaxBytes`, a larger
 announced size is refused before the body is read, and a body that turns out
-larger fails while reading, with a `*mnema.MaxBytesError`. `Timeout` covers
-reading the body too; closing `Body` ends it. Redirects are not followed (a
+larger fails while reading, with a `*mnema.MaxBytesError`. A set `Timeout` is the
+deadline for the whole download, body included, and replaces `HTTPClient.Timeout`
+for that call (a client with a 60 second timeout can still download for longer).
+`0` leaves the deadline to the context and the HTTP client. Closing `Body` ends
+it. Redirects are not followed (a
 `3xx` is a `*RESTError`). The server answers `404`, never `403`, for a file the
 bot cannot view, so an id's existence is not leaked
 ([Downloading attachments](https://github.com/mnema-xyz/talk/blob/main/doc/bots.md#downloading-attachments)).
