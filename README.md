@@ -361,7 +361,8 @@ and never sends HELLO is dropped, and the next attempt uses the ordinary
 gateway address and resumes. When the server answers `INVALID_SESSION` it identifies
 again on the same connection, and after `4000`, `4003` or `4005` it starts a
 new session. The session is cleared when `Run` returns, so the next `Run`
-identifies instead of resuming a session this call already closed. Reconnects
+identifies instead of resuming a session this call already closed. Events
+from between the two calls are not replayed. Reconnects
 wait with exponential backoff and jitter from 1 to 60 seconds (at least 30
 seconds after `4008`). Outgoing frames stay within 4096 bytes and 120 a
 minute. A frame that is still larger ends `Run` with `mnema.ErrFrameTooLarge`

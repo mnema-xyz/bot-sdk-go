@@ -3,7 +3,7 @@
 All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 [semver](https://semver.org).
 
-## Unreleased
+## 0.7.0 (2026-12-25)
 
 - A resume address that accepts the socket and never sends HELLO is dropped. The next attempt uses the ordinary gateway address and resumes the session.
 - A `GET /gateway` address this client will not dial ends `Run` with `ErrRefusedGateway`. A 5xx answer or a network error is still retried.
@@ -11,8 +11,8 @@ All notable changes to `github.com/mnema-xyz/bot-sdk-go`. Versions follow
 - `Run` returns as soon as its context ends while the gateway has accepted the socket and not yet sent HELLO, instead of waiting out the 30 second hello timeout.
 - `DownloadOptions.Timeout`, when set, is the deadline for the whole download and replaces `HTTPClient.Timeout` for that call.
 - `New` and `SetPresence` keep their own copy of the presence and its activity, so changing the caller's struct afterwards does not race the gateway.
-- `SetPresence` during a resume waits until the session is authenticated. An op 3 sent while the server has no session is closed with `4003`.
-- `Run` clears its session when it returns, so the next `Run` identifies. A resume stays inside one `Run`.
+- `SetPresence` during a resume returns at once and holds the status until the session is authenticated. An op 3 sent while the server has no session is closed with `4003`.
+- `Run` clears its session when it returns, so the next `Run` identifies. Events from between the two calls are not replayed. A resume stays inside one `Run`.
 - `Upload.LifetimeSeconds` sends `lifetime_seconds`, the same lifetime `MessageCreate` already had. `0` sends none.
 - A `Retry-After` HTTP date is honored. A number of seconds, and `retry_after` in the body, still win as before.
 - A download's last `429` pauses its bucket, as other REST calls already did, so later calls wait instead of repeating the request. A wait over `MaxRetryAfter` is still not stored.

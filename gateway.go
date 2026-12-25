@@ -71,7 +71,8 @@ type outcome struct {
 // address that accepts the socket and sends no HELLO is dropped, and the
 // next attempt uses the ordinary address. When Run
 // returns, that session is cleared, so the next Run identifies instead of
-// resuming a session this call already closed. Reconnects wait with
+// resuming a session this call already closed. Events from between the two
+// calls are not replayed. Reconnects wait with
 // exponential backoff and jitter between 1 and 60 seconds, longer after
 // 4008. GET /gateway answering 401 or 403 is returned as a *RESTError.
 // An address this client will not dial is returned as an error wrapping
